@@ -1058,45 +1058,64 @@
     return h;
   }
 
+  // 接続の期限が切れているときの帯（保存してある一覧は、そのまま開いて再生できる）
+  function relinkBar() {
+    if (!A.canLogin()) return '';
+    const w = A.who(), playing = R && focusOpen && wantYT();
+    return `<div class="relink"><p>接続の期限（約1時間）が切れています。保存してある一覧から、そのまま再生できます。</p>
+      <button type="button" class="btn sm primary" data-login><svg class="i"><use href="#i-sync"/></svg>再接続</button></div>
+      <p class="hint">${w ? 'Google にログインしたままなら、押すだけで自動で接続し直します。' : 'この端末では、あと一度だけ Google の画面で接続してください。次からは押すだけで接続し直せます。'}${playing ? '再接続のあいだ、音楽はいったん止まります。' : ''}</p>`;
+  }
   function paneLib() {
-    if (!A.token()) {
+    const tok = A.token();
+    if (!tok && !A.known()) {
       if (!A.cfg().client) return setupBox('client');
       if (!A.canLogin()) return '<p class="yempty">YouTube Music への接続は、https のアドレスで開いたときに使えます。</p>';
-      return `<div class="yempty"><p>${A.hadLogin() ? '接続の有効期限（約1時間）が切れました。' : ''}YouTube Music に接続すると、自分のプレイリストと、高く評価した曲を開けます。</p>
+      return `<div class="yempty"><p>YouTube Music に接続すると、自分のプレイリストと、高く評価した曲を開けます。</p>
         <div class="btns"><button type="button" class="btn primary" data-login>YouTube Music に接続</button></div>
-        <p class="hint">いったん Google のページに移動して、このアプリに戻ってきます${R ? '（計測中の時間はそのまま続きます）' : ''}。Steady formula のログインとは別です。${isIOS && standalone() ? 'iPhone のホーム画面アプリでは接続がうまく戻らないことがあります。そのときは Safari で開いて接続してください。' : ''}</p></div>`;
+        <p class="hint">いったん Google のページに移動して、このアプリに戻ってきます${R ? '（計測中の時間はそのまま続きます）' : ''}。次からは、期限が切れても「再接続」を押すだけで接続し直せます。Steady formula のログインとは別です。${isIOS && standalone() ? 'iPhone のホーム画面アプリでは接続がうまく戻らないことがあります。そのときは Safari で開いて接続してください。' : ''}</p></div>`;
     }
+    if (!yS.plsLoaded && !yS.libBusy) loadPlaylists();
+    let h = tok ? '' : relinkBar();
     if (yS.lib) {
       const L = yS.lib;
-      let h = `<div class="btns" style="margin-top:0"><button type="button" class="btn sm ghost" data-lib="back">← ライブラリ</button>${L.items.length ? '<button type="button" class="btn sm primary" data-pick="la"><svg class="i"><use href="#i-play"/></svg>すべて再生</button>' : ''}</div><p class="ysec">${esc(L.title)}</p>`;
+      h += `<div class="btns" style="margin-top:0"><button type="button" class="btn sm ghost" data-lib="back">← ライブラリ</button>${L.items.length ? '<button type="button" class="btn sm primary" data-pick="la"><svg class="i"><use href="#i-play"/></svg>すべて再生</button>' : ''}</div><p class="ysec">${esc(L.title)}</p>`;
       if (L.busy) h += loadingHtml();
       else if (L.err) h += `<p class="yempty hint bad">${esc(L.err)}</p>`;
       else if (!L.items.length) h += '<p class="yempty">曲がありません。</p>';
       else h += `<div class="ylist">${L.items.map((it, i) => yrow(`data-pick="l:${i}"`, it, '')).join('')}</div>`;
       return h;
     }
-    let h = `<div class="ylist">${yrow('data-lib="likes"', { title: '高く評価した曲', sub: 'YouTube Music で 👍 した曲', thumb: '' }, '')}</div><p class="ysec">プレイリスト</p>`;
-    if (yS.libBusy) h += loadingHtml();
+    h += `<div class="ylist">${yrow('data-lib="likes"', { title: '高く評価した曲', sub: 'YouTube Music で 👍 した曲', thumb: '' }, '')}</div><p class="ysec">プレイリスト</p>`;
+    if (yS.libBusy && !yS.pls) h += loadingHtml();
     else if (yS.libErr) h += `<p class="yempty hint bad">${esc(yS.libErr)}</p>`;
-    else if (!yS.pls) { loadPlaylists(); h += loadingHtml(); }
+    else if (!yS.pls) h += '<p class="yempty">この端末に保存してあるプレイリストはありません。「再接続」を押すと読み込めます。</p>';
     else if (!yS.pls.length) h += '<p class="yempty">プレイリストがありません。</p>';
     else h += `<div class="ylist">${yS.pls.map((p, i) => yrow(`data-lib="p:${i}"`, p, '')).join('')}</div>`;
     h += `<div class="btns"><button type="button" class="btn sm ghost" data-logout>YouTube Music との接続を解除</button></div>`;
     return h;
   }
+  // プレイリストの一覧：接続中は読み込んで保存、期限切れのときは保存してある一覧を使う
   async function loadPlaylists() {
     if (yS.libBusy) return;
-    yS.libBusy = true; yS.libErr = '';
-    try { yS.pls = await A.playlists(); } catch (e) { yS.libErr = e.message; yS.pls = null; }
-    yS.libBusy = false;
+    const saved = A.lib().pls;
+    yS.libErr = '';
+    if (!A.token()) { yS.pls = saved; yS.plsLoaded = true; return; }
+    if (!yS.pls && saved) yS.pls = saved;
+    yS.libBusy = true;
+    try { yS.pls = await A.playlists(); A.keepPls(yS.pls); } catch (e) { if (!saved) { yS.libErr = e.message; yS.pls = null; } }
+    yS.libBusy = false; yS.plsLoaded = true;
     if (ytDlg.open && ytTab === 'lib') renderYt();
   }
   async function openLib(kind, i) {
     const pl = kind === 'likes' ? null : yS.pls[i];
-    yS.lib = { title: pl ? pl.title : '高く評価した曲', list: pl ? pl.id : '', thumb: pl ? pl.thumb : '', items: [], busy: true, err: '' };
+    const key = pl ? pl.id : 'likes', saved = A.lib().items[key];
+    yS.lib = { title: pl ? pl.title : '高く評価した曲', list: pl ? pl.id : '', thumb: pl ? pl.thumb : '', items: saved ? saved.items : [], busy: !saved, err: '' };
     const L = yS.lib;
     renderYt();
-    try { L.items = pl ? await A.items(pl.id) : await A.likes(); } catch (e) { L.err = e.message; }
+    if (A.token()) {
+      try { L.items = pl ? await A.items(pl.id) : await A.likes(); A.keepItems(key, L.items); } catch (e) { if (!saved) L.err = e.message; }
+    } else if (!saved) L.err = 'この一覧は、まだこの端末に保存されていません。「再接続」を押すと読み込めます。';
     L.busy = false;
     L.items.forEach(it => P.meta.set(it.id, { title: it.title, sub: it.sub }));
     if (ytDlg.open && ytTab === 'lib' && yS.lib === L) renderYt();
@@ -1176,7 +1195,7 @@
     else if (t.dataset.ytGo) { ytTab = t.dataset.ytGo; renderYt(); }
     else if (t.dataset.st) { yS.type = t.dataset.st; yS.res = null; yS.err = ''; renderYt(); if (yS.q) runSearch(); }
     else if (t.hasAttribute('data-login')) A.login('lib');
-    else if (t.hasAttribute('data-logout')) { A.logout(); yS.pls = null; yS.lib = null; renderYt(); renderSettings(); toast('YouTube Music との接続を解除しました'); }
+    else if (t.hasAttribute('data-logout')) { A.logout(); yS.pls = null; yS.lib = null; yS.plsLoaded = false; renderYt(); renderSettings(); toast('YouTube Music との接続を解除しました'); }
     else if (t.hasAttribute('data-paste')) {
       navigator.clipboard.readText().then(v => { $('#yUrl').value = v.trim(); linkHint(); }, () => toast('貼り付けできませんでした。入力欄を長押しして貼り付けてください'));
     }
@@ -1569,10 +1588,11 @@
     if (A.token()) lr = `<span class="ok-badge"><svg class="i"><use href="#i-check"/></svg>YouTube Music に接続中</span><button type="button" class="btn sm ghost" id="stLogout">接続を解除</button>`;
     else if (!c.client) lr = '<span>クライアント ID を入れると、YouTube Music に接続できます。</span>';
     else if (!A.canLogin()) lr = '<span>接続は、https のアドレスで開いたときに使えます。</span>';
-    else lr = `<button type="button" class="btn sm primary" id="stLogin">YouTube Music に接続</button><span>${A.hadLogin() ? '有効期限（約1時間）が切れました' : ''}</span>`;
+    else if (A.known()) lr = `<button type="button" class="btn sm primary" id="stLogin"><svg class="i"><use href="#i-sync"/></svg>再接続</button><button type="button" class="btn sm ghost" id="stLogout">接続を解除</button><span>接続の期限（約1時間）が切れました。${A.who() ? '押すだけで自動で接続し直します。' : ''}保存してあるライブラリは、そのまま使えます。</span>`;
+    else lr = `<button type="button" class="btn sm primary" id="stLogin">YouTube Music に接続</button>`;
     $('#loginRow').innerHTML = lr;
     if ($('#stLogin')) $('#stLogin').onclick = () => A.login('settings');
-    if ($('#stLogout')) $('#stLogout').onclick = () => { A.logout(); yS.pls = null; yS.lib = null; renderSettings(); toast('YouTube Music との接続を解除しました'); };
+    if ($('#stLogout')) $('#stLogout').onclick = () => { A.logout(); yS.pls = null; yS.lib = null; yS.plsLoaded = false; renderSettings(); toast('YouTube Music との接続を解除しました'); };
     renderAcctCard();
     renderBgPick();
     const L = D.settings.recent;
@@ -2000,9 +2020,11 @@ service cloud.firestore {
   /* ---------- 起動 ---------- */
   const red = A.catchRedirect();
   let openLibAfter = false;
-  if (red) {
+  // 画面なしでは接続し直せなかったとき（Google からログアウトしていた など）は、ふつうの接続画面へ
+  if (red && red.retry) A.login(red.back, true);
+  else if (red) {
     if (location.hash === '#lib') { history.replaceState(null, '', location.pathname + location.search + '#home'); openLibAfter = red.ok; }
-    setTimeout(() => toast(red.ok ? 'YouTube Music に接続しました' : red.msg), 300);
+    setTimeout(() => toast(red.ok ? (red.silent ? 'YouTube Music に再接続しました' : 'YouTube Music に接続しました') : red.msg), 300);
   }
   setInterval(() => {
     if (focusOpen) updFocus(false);

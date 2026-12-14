@@ -184,6 +184,14 @@
 
   /* ---------- YouTube Data API（検索・ライブラリ） ---------- */
   const CFG = 'lofi-study-yt-cfg', AUTH = 'lofi-study-yt-auth', STATE = 'lofi-study-yt-state';
+  // WHO：接続した Google アカウント（次から「再接続」を押すだけで、画面を出さずに接続し直すため）
+  // LIB：一度読み込んだライブラリ（接続が切れても、保存してある一覧から再生できるように）
+  const WHO = 'lofi-study-yt-who', LIB = 'lofi-study-yt-lib';
+  const SCOPE = 'openid email https://www.googleapis.com/auth/youtube.readonly';
+  // prompt=none で「画面での操作が必要」と返されたときのエラー（このときは、ふつうの接続画面に切り替える）
+  const NEED_UI = ['interaction_required', 'login_required', 'consent_required', 'account_selection_required'];
+  const readJ = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+  const writeJ = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 保存できないときは保存しない */ } };
   const REASONS = {
     quotaExceeded: '今日の検索回数の上限に達しました（日本時間の夕方にリセットされます）',
     keyInvalid: 'API キーが正しくないようです。設定を確認してください',
@@ -199,18 +207,26 @@
       try { const a = JSON.parse(localStorage.getItem(AUTH)); return a && a.exp > Date.now() + 30000 ? a.t : ''; } catch (e) { return ''; }
     },
     hadLogin() { try { return !!localStorage.getItem(AUTH); } catch (e) { return false; } },
+    who() { const w = readJ(WHO); return w && (w.email || w.sub) ? w : null; },
+    // 前に接続したことがあるか（期限が切れても「再接続」を出す）
+    known() { return !!(this.who() || this.hadLogin()); },
     canSearch() { return !!(this.token() || this.cfg().key); },
     canLogin() { return !!this.cfg().client && /^https?:$/.test(location.protocol); },
     redirectUri() { return location.origin + location.pathname; },
-    login(back) {
+    // 前に接続したアカウントがわかっていれば、まず画面なし（prompt=none）で接続し直す。
+    // Google にログインしたままなら、Google のページで止まらずにすぐ戻ってくる
+    login(back, interactive) {
       const c = this.cfg().client;
       if (!c) return false;
+      const who = this.who(), silent = !interactive && !!who;
       const st = Math.random().toString(36).slice(2) + Date.now().toString(36);
-      localStorage.setItem(STATE, JSON.stringify({ st, back: back || 'home' }));
+      localStorage.setItem(STATE, JSON.stringify({ st, back: back || 'home', silent }));
       const q = new URLSearchParams({
         client_id: c, redirect_uri: this.redirectUri(), response_type: 'token',
-        scope: 'https://www.googleapis.com/auth/youtube.readonly', include_granted_scopes: 'true', state: st
+        scope: SCOPE, include_granted_scopes: 'true', state: st
       });
+      if (who) q.set('login_hint', who.email || who.sub);
+      if (silent) q.set('prompt', 'none');
       location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + q.toString();
       return true;
     },
@@ -222,15 +238,43 @@
       let saved = {};
       try { saved = JSON.parse(localStorage.getItem(STATE)) || {}; } catch (e) { /* 無視 */ }
       localStorage.removeItem(STATE);
-      history.replaceState(null, '', location.pathname + location.search + '#' + (saved.back || 'home'));
-      if (p.get('error')) return { ok: false, msg: 'ログインできませんでした（' + p.get('error') + '）' };
-      if (!saved.st || p.get('state') !== saved.st) return { ok: false, msg: 'ログインの確認に失敗しました。もう一度お試しください' };
-      localStorage.setItem(AUTH, JSON.stringify({ t: p.get('access_token'), exp: Date.now() + (Number(p.get('expires_in')) || 3600) * 1000 }));
-      return { ok: true };
+      const back = saved.back || 'home';
+      history.replaceState(null, '', location.pathname + location.search + '#' + back);
+      const stOk = !!saved.st && p.get('state') === saved.st;
+      const err = p.get('error');
+      if (err) {
+        // 画面なしでは接続できなかった（Google からログアウトしていた など）→ ふつうの接続画面へ
+        if (stOk && saved.silent && NEED_UI.includes(err)) return { retry: true, back };
+        return { ok: false, msg: err === 'access_denied' ? 'YouTube Music への接続をやめました' : 'YouTube Music に接続できませんでした（' + err + '）' };
+      }
+      if (!stOk) return { ok: false, msg: '接続の確認に失敗しました。もう一度お試しください' };
+      const t = p.get('access_token');
+      localStorage.setItem(AUTH, JSON.stringify({ t, exp: Date.now() + (Number(p.get('expires_in')) || 3600) * 1000 }));
+      this.learn(t);
+      return { ok: true, silent: !!saved.silent };
+    },
+    // 接続したアカウントを覚えておく（メールアドレスと ID だけ。この端末の中だけに保存）
+    learn(t) {
+      return fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { Authorization: 'Bearer ' + t } })
+        .then(r => r.ok ? r.json() : null)
+        .then(j => { if (j && (j.email || j.sub)) writeJ(WHO, { email: String(j.email || ''), sub: String(j.sub || '') }); })
+        .catch(() => {});
+    },
+    // ライブラリの保存（プレイリストの一覧と、開いたリストの曲。新しいほうから 40 個まで）
+    lib() { const c = readJ(LIB); return c && typeof c === 'object' ? { pls: Array.isArray(c.pls) ? c.pls : null, items: c.items && typeof c.items === 'object' ? c.items : {}, at: c.at || 0 } : { pls: null, items: {}, at: 0 }; },
+    keepPls(pls) { const c = this.lib(); c.pls = pls; c.at = Date.now(); writeJ(LIB, c); },
+    keepItems(key, items) {
+      const c = this.lib();
+      c.items[key] = { at: Date.now(), items };
+      const keys = Object.keys(c.items).sort((a, b) => (c.items[b].at || 0) - (c.items[a].at || 0));
+      keys.slice(40).forEach(k => { delete c.items[k]; });
+      writeJ(LIB, c);
     },
     logout() {
       const t = this.token();
       localStorage.removeItem(AUTH);
+      localStorage.removeItem(WHO);
+      localStorage.removeItem(LIB);
       if (t) fetch('https://oauth2.googleapis.com/revoke', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'token=' + encodeURIComponent(t) }).catch(() => {});
     },
     async get(path, params) {
@@ -244,7 +288,7 @@
       try { r = await fetch(u.toString(), { headers }); } catch (e) { throw Object.assign(new Error('通信できませんでした'), { code: 'net' }); }
       let j = {};
       try { j = await r.json(); } catch (e) { /* 無視 */ }
-      if (r.status === 401) { localStorage.removeItem(AUTH); throw Object.assign(new Error('ログインの有効期限が切れました。もう一度ログインしてください'), { code: 'auth' }); }
+      if (r.status === 401) { writeJ(AUTH, { t: '', exp: 0 }); throw Object.assign(new Error('YouTube Music への接続の期限が切れました。「再接続」を押してください'), { code: 'auth' }); }
       if (!r.ok) {
         const reason = j.error && j.error.errors && j.error.errors[0] && j.error.errors[0].reason;
         throw Object.assign(new Error(REASONS[reason] || (j.error && j.error.message) || `エラー ${r.status}`), { code: reason || r.status });
