@@ -1,5 +1,5 @@
 /* オフラインでも開けるようにアプリ本体をキャッシュする */
-const CACHE = 'steady-formula-v9';
+const CACHE = 'steady-formula-v10';
 const ASSETS = [
   './', './index.html', './css/style.css', './js/app.js', './js/lofi.js', './js/city.js', './js/youtube.js',
   './js/sync.js', './js/firebase-config.js',

@@ -329,9 +329,6 @@ dialog::backdrop { background: rgba(4, 8, 28, .5); -webkit-backdrop-filter: blur
 .sform { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .seg2 { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
 .seg2 button { white-space: nowrap; min-height: 36px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--edge); background: transparent; color: var(--mute); font: 600 13px var(--ff); cursor: pointer; }
-.adfree { margin: 6px 0 10px; padding-left: 1.4em; display: grid; gap: 8px; color: var(--ink); }
-.adfree .btn { margin-top: 8px; }
-#stPlayNote b { color: var(--ink); font-weight: 600; }
 .seg2 [aria-checked=true], .seg2 [aria-pressed=true] { background: rgba(196, 229, 255, .2); color: var(--ink); }
 .ylist { display: grid; gap: 2px; margin-top: 8px; }
 .yrow {

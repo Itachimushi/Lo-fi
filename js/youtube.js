@@ -34,7 +34,7 @@
     p: null, ready: false, readyP: null, apiP: null, key: '', src: null, pending: null,
     vid: '', title: '', errs: 0, shuffle: false, meta: new Map(),
     // want: 最初に流したい曲 ／ begun: その曲が流れ始めたか（シャッフルはそのあとで効かせる）
-    want: '', aimed: false, begun: false, hold: false, gen: 0,
+    want: '', aimed: false, begun: false, hold: false,
     on: { track() {}, state() {}, error() {} },
     loadApi() {
       if (window.YT && window.YT.Player) return Promise.resolve();
@@ -54,9 +54,7 @@
     },
     ensure() {
       if (this.readyP) return this.readyP;
-      const gen = ++this.gen;
       this.readyP = this.loadApi().then(() => new Promise((res, rej) => {
-        if (gen !== this.gen) { rej(new Error('reset')); return; }
         document.getElementById('ytSlot').innerHTML = '<div id="ytPlayer"></div>';
         const pv = { playsinline: 1, rel: 0 };
         if (/^https?:$/.test(location.protocol)) pv.origin = location.origin;
@@ -75,20 +73,11 @@
         setTimeout(() => { if (!this.ready) rej(new Error('timeout')); }, 20000);
       }));
       this.readyP.catch(() => {
-        if (gen !== this.gen) return;
         this.readyP = null;
         try { if (this.p) this.p.destroy(); } catch (e) { /* 無視 */ }
         this.p = null; this.ready = false;
       });
       return this.readyP;
-    },
-    // プレーヤーを作り直す（YouTube にログインしたあと、ログインを読み直すため）。次の set() で新しく作る
-    reset() {
-      this.gen++;
-      try { if (this.p) this.p.destroy(); } catch (e) { /* 無視 */ }
-      this.p = null; this.ready = false; this.readyP = null; this.pending = null;
-      this.key = ''; this.src = null; this.vid = ''; this.title = '';
-      this.aimed = false; this.begun = false; this.hold = false;
     },
     // autoplay=true で再生、false で読み込みだけ
     set(src, autoplay) {
