@@ -20,6 +20,10 @@
 
 ## ログインと同期を使えるようにする（最初に一度だけ・無料）
 
+> **このリポジトリ（itachimushi.github.io/Lo-fi）は設定済みです。** Firebase プロジェクト `study-a8389` の設定を `js/firebase-config.js` に書いてあるので、どの端末でもアプリを開くだけでログインできます。
+> 管理画面：[Firebase コンソール](https://console.firebase.google.com/project/study-a8389/overview)（ユーザーの確認は「Authentication」、保存されたデータは「Firestore Database」）。
+> 以下は、ほかの場所に公開するときや、作り直すときの手順です。
+
 ログインには Google の無料サービス **Firebase** を使います。アプリの 設定 →「アカウントと同期」→「準備のしかた」にも同じ手順があります。
 
 1. [Firebase コンソール](https://console.firebase.google.com/) で「プロジェクトを作成」（名前は自由。Google アナリティクスはオフで大丈夫。料金プランは無料の Spark のままで足ります）

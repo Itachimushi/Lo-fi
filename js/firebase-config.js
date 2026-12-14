@@ -11,4 +11,11 @@
      appId: "1:1234567890:web:abcdef"
    };
 */
-window.SF_FIREBASE = window.SF_FIREBASE || null;
+window.SF_FIREBASE = window.SF_FIREBASE || {
+  apiKey: "AIzaSyDNskabetX5VRq2bwiYzA2J_oTRFl6jF_s",
+  authDomain: "study-a8389.firebaseapp.com",
+  projectId: "study-a8389",
+  storageBucket: "study-a8389.firebasestorage.app",
+  messagingSenderId: "329044829219",
+  appId: "1:329044829219:web:a6a46fedd9f68e2bfe7d96"
+};
