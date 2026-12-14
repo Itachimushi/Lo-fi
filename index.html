@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lo-fi 勉強記録</title>
+<meta name="description" content="勉強時間を計って記録し、目標と教材の進み具合を確認できる勉強管理アプリ。計測中は夜景とLo-fi、雨音、またはYouTube Musicと一緒に現在時刻を表示します。">
+<meta name="theme-color" content="#0b1638">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="勉強記録">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Shippori+Mincho:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 5.5v13M15.5 5.5v13" stroke-width="2.6"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M6 6l9 6-9 6z" fill="currentColor" stroke="none"/><path d="M18 6v12"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M18 6l-9 6 9 6z" fill="currentColor" stroke="none"/><path d="M6 6v12"/></symbol>
+  <symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" fill="currentColor" stroke="none"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></symbol>
+  <symbol id="i-rain" viewBox="0 0 24 24"><path d="M7.5 14.5a4 4 0 0 1-.4-7.98A5.5 5.5 0 0 1 17.6 7a3.75 3.75 0 0 1-.1 7.5z"/><path d="M8.5 17.5l-1 2.5M12.5 17.5l-1 2.5M16.5 17.5l-1 2.5"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></symbol>
+  <symbol id="i-music-off" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/><path d="M3.5 3.5l17 17"/></symbol>
+  <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 7h3.5c2.2 0 3.4 1.1 4.6 3.2l1.8 3.6c1.2 2.1 2.4 3.2 4.6 3.2H21M3 17h3.5c1.2 0 2.1-.3 2.9-1M14.6 8c.8-.7 1.7-1 2.9-1H21M18.5 4.5L21 7l-2.5 2.5M18.5 14.5L21 17l-2.5 2.5"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 6h11M4 11h11M4 16h7"/><path d="M15 19v-7l5-1v6"/><circle cx="13.5" cy="19" r="1.6"/><circle cx="18.5" cy="17" r="1.6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 11L12 4l8.5 7v8.5a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-log" viewBox="0 0 24 24"><path d="M5 20v-8M10 20V5M15 20v-6M20 20V9"/></symbol>
+  <symbol id="i-goal" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 6.5h9M17 6.5h3M4 12h3M11 12h9M4 17.5h11M19 17.5h1"/><circle cx="15" cy="6.5" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17.5" r="2"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4.5 19.5h4l10-10-4-4-10 10z"/><path d="M13 7l4 4"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 4L3.5 7.5 7 11M3.5 7.5H17M17 13l3.5 3.5L17 20M20.5 16.5H7"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 3.5v11M8 7.5l4-4 4 4"/><path d="M8.5 10.5H6.5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-2"/></symbol>
+  <symbol id="i-addsq" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M12 8.5v7M8.5 12h7"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="18.5" r="1.4" fill="currentColor"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/><path d="M12 7v6M9.5 10.5L12 13l2.5-2.5"/></symbol>
+</svg>
+
+<canvas id="bgCity" aria-hidden="true"></canvas>
+
+<div id="app">
+  <header class="top">
+    <a class="brand" href="#home"><svg class="i"><use href="#i-moon"/></svg>Lo-fi 勉強記録</a>
+    <nav class="tabs" aria-label="メニュー">
+      <a href="#home" data-tab="home"><svg class="i"><use href="#i-home"/></svg><span>ホーム</span></a>
+      <a href="#log" data-tab="log"><svg class="i"><use href="#i-log"/></svg><span>記録</span></a>
+      <a href="#goals" data-tab="goals"><svg class="i"><use href="#i-goal"/></svg><span>目標・教材</span></a>
+      <a href="#settings" data-tab="settings"><svg class="i"><use href="#i-gear"/></svg><span>設定</span></a>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ホーム -->
+    <section id="v-home" class="view">
+      <div class="hero">
+        <div class="hero-in">
+          <div class="install glass" id="installBar" hidden>
+            <svg class="i"><use href="#i-phone"/></svg>
+            <span>ホーム画面に追加すると、アプリのように全画面で使えます</span>
+            <button type="button" class="btn sm primary" id="installBtn">追加する</button>
+            <button type="button" class="ib" id="installX" aria-label="閉じる"><svg class="i"><use href="#i-close"/></svg></button>
+          </div>
+          <div class="h-now"><span id="hDate"></span><b id="hTime">--:--</b></div>
+          <div class="h-today">
+            <span class="lbl">今日の勉強</span>
+            <div class="h-big"><b id="hToday">0分</b><span id="hGoal"></span></div>
+            <div class="bar"><i id="hBar"></i></div>
+            <span class="h-sub" id="hSub"></span>
+          </div>
+          <form class="h-panel glass" id="startForm" autocomplete="off">
+            <div id="runNote" class="run-note" hidden></div>
+            <label class="fld"><span>教材</span><select id="sMat"></select></label>
+            <div class="fld"><span id="sModeLbl">音楽</span>
+              <div class="seg" role="radiogroup" aria-labelledby="sModeLbl" id="sMode">
+                <button type="button" role="radio" data-mode="lofi">Lo-fi</button>
+                <button type="button" role="radio" data-mode="yt">YouTube Music</button>
+                <button type="button" role="radio" data-mode="none">なし</button>
+              </div>
+            </div>
+            <div class="fld yt-only">
+              <span>流すもの</span>
+              <button type="button" class="ypick" id="ytPick"></button>
+            </div>
+            <button class="go" id="goBtn" type="submit"><svg class="i"><use href="#i-play"/></svg><span id="goLbl">勉強をはじめる</span></button>
+          </form>
+        </div>
+      </div>
+
+      <div class="wrap grid2">
+        <section class="card glass">
+          <div class="ch"><h2>今週</h2><span class="muted" id="wRange"></span></div>
+          <div class="kpi"><b id="wTot">0分</b><span id="wGoal"></span></div>
+          <div class="bar"><i id="wBar"></i></div>
+          <div class="wk" id="wk"></div>
+        </section>
+        <section class="card glass">
+          <div class="ch"><h2>教材の進み具合</h2><a class="link" href="#goals">管理する</a></div>
+          <div id="hMats"></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- 記録 -->
+    <section id="v-log" class="view" hidden>
+      <div class="wrap">
+        <h1 class="vh">記録</h1>
+        <div class="stats" id="lStats"></div>
+        <section class="card glass">
+          <div class="ch"><h2>16週間の積み上げ</h2><span class="legend"><span>少</span><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><span>目標達成</span></span></div>
+          <div class="heat" id="heat"></div>
+        </section>
+        <section class="card glass">
+          <div class="ch"><h2>勉強の記録</h2><button type="button" class="btn sm" id="addSess"><svg class="i"><use href="#i-plus"/></svg>手動で追加</button></div>
+          <div id="sessList"></div>
+          <button type="button" class="btn ghost wide" id="moreSess" hidden>もっと見る</button>
+        </section>
+      </div>
+    </section>
+
+    <!-- 目標・教材 -->
+    <section id="v-goals" class="view" hidden>
+      <div class="wrap">
+        <h1 class="vh">目標と教材</h1>
+        <section class="card glass">
+          <h2>勉強時間の目標</h2>
+          <div class="row2">
+            <label class="fld"><span>1日の目標</span><span class="unit"><input id="gDaily" type="number" min="0" max="1440" step="5" inputmode="numeric"><em>分</em></span></label>
+            <label class="fld"><span>1週間の目標</span><span class="unit"><input id="gWeekly" type="number" min="0" max="168" step="0.5" inputmode="decimal"><em>時間</em></span></label>
+          </div>
+          <div id="tgProg" class="tg"></div>
+        </section>
+        <div class="ch bar-h">
+          <h2>目標</h2>
+          <div class="acts-r">
+            <button type="button" class="btn sm" id="addGoal"><svg class="i"><use href="#i-plus"/></svg>目標</button>
+            <button type="button" class="btn sm" id="addMat"><svg class="i"><use href="#i-plus"/></svg>教材</button>
+          </div>
+        </div>
+        <div id="goalList"></div>
+      </div>
+    </section>
+
+    <!-- 設定 -->
+    <section id="v-settings" class="view" hidden>
+      <div class="wrap">
+        <h1 class="vh">設定</h1>
+        <section class="card glass" id="installCard">
+          <h2>ホーム画面に追加</h2>
+          <div id="installInfo"></div>
+        </section>
+        <section class="card glass">
+          <h2>音</h2>
+          <p class="muted">Lo-fi はこのアプリの中で作曲した曲を流しています。Lo-fi と雨音は、画面を消したりほかのアプリを開いたりしても流れ続けます。</p>
+          <div class="vols">
+            <label class="fld"><span>Lo-fi の音量</span><input id="stLofiVol" type="range" min="0" max="100"></label>
+            <label class="fld"><span>雨音の音量</span><input id="stRainVol" type="range" min="0" max="100"></label>
+          </div>
+          <p class="hint" id="volNote" hidden>この端末では、音量は本体のボタンで調整します。</p>
+        </section>
+        <section class="card glass" id="ytCard">
+          <h2>YouTube Music</h2>
+          <p class="muted">勉強中の画面や、ホームの「流すもの」から曲を選んで、このアプリの中で再生・操作できます。共有リンクからの再生は、設定なしで使えます。</p>
+          <label class="sw"><input id="stShuffle" type="checkbox"><span>シャッフル再生</span></label>
+          <label class="fld vol-only"><span>音量</span><input id="stYtVol" type="range" min="0" max="100"></label>
+          <h3>アプリ内で検索・ライブラリを使う</h3>
+          <p class="muted">検索には YouTube の API キー、自分のプレイリストと高く評価した曲を開くには Google ログインの設定が必要です（どちらも無料・最初に一度だけ）。</p>
+          <label class="fld"><span>API キー（検索に使います）</span><input id="stKey" autocomplete="off" spellcheck="false" placeholder="AIza…"></label>
+          <label class="fld"><span>OAuth クライアント ID（ライブラリに使います）</span><input id="stClient" autocomplete="off" spellcheck="false" placeholder="…apps.googleusercontent.com"></label>
+          <div id="loginRow" class="login-row"></div>
+          <details class="guide">
+            <summary>設定のしかた（Google Cloud）</summary>
+            <ol>
+              <li><a href="https://console.cloud.google.com/" target="_blank" rel="noopener">Google Cloud コンソール</a>を開き、新しいプロジェクトを作る（名前は自由）</li>
+              <li>「API とサービス」→「ライブラリ」で <b>YouTube Data API v3</b> を探して「有効にする」</li>
+              <li><b>検索用</b>：「認証情報」→「認証情報を作成」→「API キー」。キーの制限で「ウェブサイト」を選び、下のアドレスを追加して、上の欄に貼り付け</li>
+              <li><b>ライブラリ用</b>：「OAuth 同意画面」で「外部」を選んで作成し、「テストユーザー」に自分の Google アカウントを追加。つづいて「認証情報を作成」→「OAuth クライアント ID」→「ウェブ アプリケーション」で、下の 2 つを登録し、できたクライアント ID を上の欄に貼り付け</li>
+            </ol>
+            <div class="copyrow"><span>承認済みの JavaScript 生成元 ／ ウェブサイトの制限</span><code id="gOrigin"></code><button type="button" class="btn sm" data-copy>コピー</button></div>
+            <div class="copyrow"><span>承認済みのリダイレクト URI</span><code id="gRedirect"></code><button type="button" class="btn sm" data-copy>コピー</button></div>
+            <p class="hint">検索は 1 日あたりおよそ 100 回まで無料です。API キーとログイン情報はこの端末の中だけに保存されます。</p>
+          </details>
+          <h3>履歴</h3>
+          <div id="recentList"></div>
+        </section>
+        <section class="card glass">
+          <h2>データ</h2>
+          <p class="muted">記録はこの端末のブラウザの中だけに保存されます。機種変更やブラウザのデータ削除に備えて、ときどき書き出しておくと安心です。</p>
+          <div class="btns">
+            <button type="button" class="btn" id="exportBtn">ファイルに書き出す</button>
+            <button type="button" class="btn" id="copyBtn">データをコピー</button>
+            <label class="btn" for="importFile">ファイルから読み込む</label>
+            <input id="importFile" type="file" accept="application/json,.json" hidden>
+            <button type="button" class="btn" id="pasteBtn">コピーしたデータを読み込む</button>
+          </div>
+          <div class="btns">
+            <button type="button" class="btn" id="demoBtn">サンプルデータで試す</button>
+            <button type="button" class="btn danger" id="wipeBtn">すべてのデータを削除</button>
+          </div>
+        </section>
+        <p class="foot">Lo-fi 勉強記録 · データはこの端末に保存</p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- 勉強中の画面 -->
+<div id="focus" class="focus m-lofi" aria-hidden="true">
+  <canvas id="focusCity" aria-hidden="true"></canvas>
+  <div class="ytbg" aria-hidden="true"><div class="blur"></div></div>
+  <div class="f-in">
+    <div class="f-top"><span id="fMat"></span><span id="fState" class="chip" hidden>一時停止中</span><span id="fSound" class="chip soft" hidden></span></div>
+    <div class="f-clock"><div id="fDate"></div><div class="f-time" id="fTime">--:--</div></div>
+    <div class="f-art"><div class="cover" id="fCover"></div></div>
+    <div class="f-track"><b id="fTitle"></b><span id="fArtist"></span></div>
+    <div class="f-seek"><span id="ytCur">0:00</span><input type="range" id="ytSeek" min="0" max="1000" value="0" aria-label="再生位置"><span id="ytDur">0:00</span></div>
+    <div class="f-player"><div id="ytSlot"></div></div>
+    <p class="f-hint" id="ytTap" hidden>音が出ないときは、プレーヤーの ▶ をタップしてください</p>
+    <div class="f-stat">
+      <div><span>今回</span><b id="fEl">00:00:00</b></div>
+      <div class="f-day"><span>今日</span><b id="fToday">0分</b><div class="bar"><i id="fBar"></i></div></div>
+    </div>
+    <div class="f-ctl">
+      <button type="button" class="cb" id="cPause"><svg class="i"><use href="#i-pause"/></svg><span>一時停止</span></button>
+      <button type="button" class="cb" id="cMusic" aria-pressed="false"><svg class="i"><use href="#i-music"/></svg><span>音楽</span></button>
+      <button type="button" class="cb yt-c" id="cPrev"><svg class="i"><use href="#i-prev"/></svg><span>前の曲</span></button>
+      <button type="button" class="cb mus-c" id="cNext"><svg class="i"><use href="#i-next"/></svg><span>次の曲</span></button>
+      <button type="button" class="cb yt-c" id="cShuf" aria-pressed="false"><svg class="i"><use href="#i-shuffle"/></svg><span>シャッフル</span></button>
+      <button type="button" class="cb yt-c" id="cPick"><svg class="i"><use href="#i-list"/></svg><span>曲を選ぶ</span></button>
+      <button type="button" class="cb" id="cRain" aria-pressed="false"><svg class="i"><use href="#i-rain"/></svg><span>雨音</span></button>
+      <label class="cvol vol-only"><svg class="i"><use href="#i-vol"/></svg><input type="range" id="cVol" min="0" max="100" aria-label="音量"></label>
+      <button type="button" class="cb" id="cSwap"><svg class="i"><use href="#i-swap"/></svg><span id="cSwapLbl">切替</span></button>
+      <button type="button" class="cb" id="cFull"><svg class="i"><use href="#i-expand"/></svg><span>全画面</span></button>
+      <button type="button" class="cb end" id="cEnd"><svg class="i"><use href="#i-stop"/></svg><span>終了して記録</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- YouTube Music を選ぶ -->
+<dialog id="ytDlg" class="sheet">
+  <div class="sh-top">
+    <h2>YouTube Music</h2>
+    <button type="button" class="ib" id="ytClose" aria-label="閉じる"><svg class="i"><use href="#i-close"/></svg></button>
+  </div>
+  <div class="tabs2" id="ytTabs">
+    <button type="button" data-yt="now">再生中</button>
+    <button type="button" data-yt="search">検索</button>
+    <button type="button" data-yt="lib">ライブラリ</button>
+    <button type="button" data-yt="recent">履歴</button>
+    <button type="button" data-yt="link">リンク</button>
+  </div>
+  <div id="ytPane" class="pane"></div>
+</dialog>
+
+<dialog id="dlg"><div id="dlgBody"></div></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="js/city.js"></script>
+<script src="js/lofi.js"></script>
+<script src="js/youtube.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
