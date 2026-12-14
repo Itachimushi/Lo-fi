@@ -424,7 +424,7 @@ body.focusing #toast { top: calc(14px + env(safe-area-inset-top)); bottom: auto;
 .focus.m-yt:not(.ext) .cover { cursor: pointer; }
 /* YouTube Music アプリで流すとき：このアプリの中の再生位置・前後の曲・シャッフル・音量は使わない */
 .f-ext { display: none; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
-.f-ext small { font-size: 13px; color: rgba(255, 255, 255, .72); }
+.f-ext small { font-size: 13px; color: rgba(255, 255, 255, .72); max-width: 34em; }
 .focus.m-yt.ext:not(.raining) .f-ext { display: flex; }
 .focus.m-yt.ext .f-seek, .focus.m-yt.ext #cPrev, .focus.m-yt.ext #cNext, .focus.m-yt.ext #cShuf { display: none; }
 .focus.m-yt.ext:not(.raining) .cvol { display: none; }

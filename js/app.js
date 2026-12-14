@@ -90,7 +90,7 @@
   const KINDS = ['goals', 'mats', 'sessions'];
   const defaults = () => ({
     v: 3,
-    settings: { daily: 120, weekly: 600, mode: 'lofi', ytSrc: null, recent: [], lofiVol: 70, rainVol: 60, ytVol: 80, shuffle: false, mat: '', bg: 'city', ytWhere: 'here' },
+    settings: { daily: 120, weekly: 600, mode: 'lofi', ytSrc: null, recent: [], lofiVol: 70, rainVol: 60, ytVol: 80, shuffle: false, mat: '', bg: 'city', ytVia: 'app' },
     su: 0, del: {},
     goals: [], mats: [], sessions: []
   });
@@ -116,12 +116,12 @@
     if (Array.isArray(st.links) && !(st.recent || []).length) {
       st.recent = st.links.map(l => { const p = l && YK.parse(l.url); return p ? Object.assign(p, { title: l.name || '' }) : null; });
     }
-    delete st.ytUrl; delete st.links; delete st.rain; delete st.ytPlay;
+    delete st.ytUrl; delete st.links; delete st.rain; delete st.ytPlay; delete st.ytWhere;
     st.ytSrc = cleanSrc(st.ytSrc);
     st.recent = (Array.isArray(st.recent) ? st.recent : []).map(cleanSrc).filter(Boolean).slice(0, 15);
     if (!['lofi', 'yt', 'none'].includes(st.mode)) st.mode = 'lofi';
     if (!BGS.includes(st.bg)) st.bg = 'city';
-    if (!['app', 'here'].includes(st.ytWhere)) st.ytWhere = 'here';
+    if (!['app', 'here'].includes(st.ytVia)) st.ytVia = 'app';
     const del = {};
     if (d.del && typeof d.del === 'object') for (const k in d.del) { const t = Number(d.del[k]); if (Number.isFinite(t)) del[k] = t; }
     const items = a => (Array.isArray(a) ? a : []).filter(x => x && typeof x === 'object' && typeof x.id === 'string');
@@ -327,17 +327,19 @@
   // 雨ボタン：音楽を止めて雨音だけにする／もう一度押すと元の音楽に戻る
   function toggleRain() {
     if (!R) return;
-    if (R.snd === 'rain' && !R.hold) setSnd(R.before === 'music' ? 'music' : 'off');
-    else setSnd('rain');
+    if (R.snd === 'rain' && !R.hold) {
+      setSnd(R.before === 'music' ? 'music' : 'off');
+      // 雨音を流すと YouTube Music アプリの再生が止まることがある
+      if (R.snd === 'music' && R.mode === 'yt' && extPlay()) toast(`YouTube Music が止まっていたら、${ctlWhere()}の ▶ で再開できます`);
+    } else setSnd('rain');
   }
   // 音楽ボタン：雨音のときは雨を止めて音楽に戻す
   function toggleMusic() {
     if (!R || R.mode === 'none') return;
-    const on = !(R.snd === 'music' && !R.hold), ext = R.mode === 'yt' && extPlay() && !!D.settings.ytSrc, before = R.ext;
+    const on = !(R.snd === 'music' && !R.hold), ext = R.mode === 'yt' && extPlay();
     setSnd(on ? 'music' : 'off');
     // YouTube Music アプリの再生は、このアプリからは止めたり再開したりできない
-    if (ext && on && R.ext === before) toast('YouTube Music アプリで再生を続けてください（「YouTube Music で再生」を押しても開けます）');
-    else if (ext && !on) toast('YouTube Music の再生は、YouTube Music アプリかロック画面で止めてください');
+    if (ext) toast(on ? `YouTube Music は、${ctlWhere()}の ▶ で再生してください` : `YouTube Music は、${ctlWhere()}で止めてください`);
   }
   function stopAllSound() {
     if (rain.want) rain.pause();
@@ -346,11 +348,13 @@
   }
 
   // YouTube Music
-  // 再生のしかた：here = このアプリの中のプレーヤー（はじめはこちら）／ app = YouTube Music アプリを開いて流す（自分のアカウント。Premium なら広告なし）
-  // （アプリの中のプレーヤーには、iPhone の Safari などでは YouTube のログインが届かないので、Premium でも広告が出ることがある）
-  const extPlay = () => D.settings.ytWhere === 'app';
-  const gesture = () => !navigator.userActivation || navigator.userActivation.isActive;
+  // 再生のしかた：app = YouTube Music アプリで流している曲をそのまま聴く（はじめはこちら。自分のアカウントなので Premium なら広告なし）
+  //               here = このアプリの中のプレーヤーで流す（iPhone では YouTube のログインが届かないので、Premium でも広告が出る）
+  // app のとき、このアプリは YouTube Music アプリに勝手に切り替えない。再生・一時停止・次の曲は、コントロールセンターやロック画面で操作してもらう
+  const extPlay = () => D.settings.ytVia !== 'here';
+  const ctlWhere = () => isIOS ? 'コントロールセンター（画面の右上から下にスワイプ）やロック画面' : isAndroid ? '通知（画面の上から下にスワイプ）やロック画面' : 'YouTube Music のタブ（またはキーボードの再生キー）';
   function ytmUrl(s) {
+    if (!s) return 'https://music.youtube.com/';
     const q = new URLSearchParams();
     const v = firstId(s);
     if (v) q.set('v', v);
@@ -363,29 +367,29 @@
     return isAndroid ? `intent://${u.slice(8)}#Intent;scheme=https;package=com.google.android.apps.youtube.music;S.browser_fallback_url=${encodeURIComponent(u)};end` : u;
   }
   const ytmTarget = () => isAndroid ? '' : ' target="_blank" rel="noopener"';
-  function openYTM(s) {
-    const href = ytmHref(s);
-    if (isAndroid) { location.href = href; return; }
-    const a = document.createElement('a');
-    a.href = href; a.target = '_blank'; a.rel = 'noopener';
-    document.body.appendChild(a); a.click(); a.remove();
-  }
-  // YouTube Music アプリで流す：選んだものが変わったときだけ（押したときに）アプリを開く。アプリの中のプレーヤーは使わない
-  function extOn(src) {
-    if (P.ready && P.playing()) P.pause();
-    const k = YK.key(src);
-    if (focus.dataset.ytm !== k) { focus.dataset.ytm = k; setTrack(srcTitle(src), srcSub(src)); setArt(firstId(src)); }
+  // YouTube Music アプリで流しているとき：勉強中の画面の表示だけ変える（アプリは開かない）
+  function extShow(src) {
+    const k = src ? YK.key(src) : '-';
+    if (focus.dataset.ytm !== k) {
+      focus.dataset.ytm = k;
+      if (src) { setTrack(srcTitle(src), srcSub(src)); setArt(firstId(src)); }
+      else { setTrack('YouTube Music', 'アプリで流している曲がそのまま流れます'); setArt(''); }
+    }
     const o = $('#fOpen');
     o.href = ytmHref(src);
     if (isAndroid) o.removeAttribute('target'); else o.target = '_blank';
-    if (R && R.ext !== k && gesture()) { R.ext = k; saveRun(); openYTM(src); return true; }
-    return false;
+    $('#fOpenLbl').textContent = src ? 'この曲を YouTube Music で開く' : 'YouTube Music を開く';
+    $('#fExtNote').textContent = `再生・一時停止・次の曲は、${ctlWhere()}で操作できます。YouTube Music アプリに切り替えなくて大丈夫です。`;
+  }
+  function extOn(src) {
+    if (P.ready && P.playing()) P.pause();
+    extShow(src);
   }
   function ytOn() {
     const src = D.settings.ytSrc;
-    if (!src) { setTrack('流す曲が選ばれていません', '「曲を選ぶ」から選んでください'); setArt(''); focus.removeAttribute('data-ytm'); return; }
     if (extPlay()) { extOn(src); return; }
     focus.removeAttribute('data-ytm');
+    if (!src) { setTrack('流す曲が選ばれていません', '「曲を選ぶ」から選んでください'); setArt(''); return; }
     clearInterval(ytFT);
     ytOwnT = Date.now();
     const fresh = P.key !== YK.key(src);
@@ -604,7 +608,8 @@
     document.body.classList.add('focusing');
     bgCity.stop();
     tapHint(false);
-    if (R.mode === 'yt' && !P.key) {
+    if (R.mode === 'yt' && extPlay()) extShow(D.settings.ytSrc);
+    else if (R.mode === 'yt' && !P.key) {
       const s = D.settings.ytSrc;
       if (s) { setTrack(srcTitle(s), srcSub(s)); setArt(firstId(s)); } else setTrack('流す曲が選ばれていません', '「曲を選ぶ」から選んでください');
     }
@@ -705,7 +710,7 @@
   function startStudy() {
     if (!R) {
       const mode = D.settings.mode;
-      if (mode === 'yt' && !D.settings.ytSrc) {
+      if (mode === 'yt' && !D.settings.ytSrc && !extPlay()) {
         toast('流す曲を選んでください');
         openYt();
         startAfterPick = true;
@@ -1062,8 +1067,8 @@
     const s = D.settings.ytSrc;
     if (extPlay() && s) {
       return `<p class="ysec">選んでいるもの</p>${yrow('data-yt-go="search"', { title: srcTitle(s), sub: srcSub(s), thumb: srcThumb(s) }, '変更')}
-        <div class="btns"><a class="btn sm primary" href="${esc(ytmHref(s))}"${ytmTarget()}>${ic('i-play')}YouTube Music で再生</a></div>
-        <p class="hint">YouTube Music アプリで、自分のアカウントで再生します。次の曲・シャッフルなどは YouTube Music アプリやロック画面で操作してください。</p>`;
+        <div class="btns"><a class="btn sm primary" href="${esc(ytmHref(s))}"${ytmTarget()}>${ic('i-play')}この曲を YouTube Music で開く</a><button type="button" class="btn sm ghost" data-yt-clear>選ぶのをやめる</button></div>
+        <p class="hint">「この曲を YouTube Music で開く」を押したときだけ、YouTube Music アプリに切り替わります。選ぶのをやめると、YouTube Music アプリで流している曲がそのまま流れます。</p>`;
     }
     if (!P.key || !s) {
       return `<div class="yempty"><p>${s ? `「${esc(srcTitle(s))}」を選んでいます。勉強をはじめると再生します。` : 'まだ何も選んでいません。'}</p>
@@ -1114,7 +1119,7 @@
         return rows ? `<p class="ysec">${label}</p><div class="ylist">${rows}</div>` : '';
       };
       h += group(true, vid ? '曲（YouTube Music）' : 'アルバム（YouTube Music）') + group(false, vid ? '動画' : 'プレイリスト');
-      if (vid) h += extPlay() ? '<p class="hint">選んだ曲を YouTube Music アプリで再生します（続きは YouTube Music の自動再生で流れます）。</p>'
+      if (vid) h += extPlay() ? '<p class="hint">選んだ曲は、勉強中の画面の「この曲を YouTube Music で開く」で流せます（押したときだけ YouTube Music アプリに切り替わります）。</p>'
         : '<p class="hint">選んだ曲から流しはじめて、同じ欄の曲を順番に流します（シャッフルがオンのときは、2曲目から順番が変わります）。</p>';
     }
     else h += `<p class="yempty">「lofi」「勉強用 BGM」「作業用 ピアノ」や、好きなアーティスト名で探せます。</p>`;
@@ -1221,13 +1226,14 @@
     if (R && focusOpen) {
       R.mode = 'yt'; saveRun();
       setSnd('music');
+      if (extPlay()) toast(`「${srcTitle(src)}」を選びました。「この曲を YouTube Music で開く」で流せます`);
     } else if (after && !R) {
       startStudy();
     } else {
       render();
       applyLayout();
       preloadYT();
-      toast(`「${srcTitle(src)}」を選びました${extPlay() ? '。勉強をはじめると YouTube Music アプリで流れます' : ''}`);
+      toast(`「${srcTitle(src)}」を選びました${extPlay() ? '。「この曲を YouTube Music で開く」で流せます' : ''}`);
     }
   }
   function pickFrom(code) {
@@ -1248,9 +1254,16 @@
   }
 
   $('#ytPane').addEventListener('click', e => {
-    const t = e.target.closest('[data-pick],[data-q],[data-lib],[data-yt-go],[data-st],[data-login],[data-logout],[data-paste]');
+    const t = e.target.closest('[data-pick],[data-q],[data-lib],[data-yt-go],[data-st],[data-login],[data-logout],[data-paste],[data-yt-clear]');
     if (!t) return;
     if (t.dataset.pick) pickFrom(t.dataset.pick);
+    else if (t.hasAttribute('data-yt-clear')) {
+      // 曲を選ぶのをやめる：YouTube Music アプリで流している曲をそのまま聴く
+      D.settings.ytSrc = null; save();
+      closeYt(); render();
+      if (R && focusOpen && curMode() === 'yt') extShow(null);
+      toast('YouTube Music アプリで流している曲を、そのまま聴きます');
+    }
     else if (t.dataset.q != null) { P.at(Number(t.dataset.q)); closeYt(); if (R && focusOpen && (R.snd !== 'music' || R.hold)) setSnd('music'); }
     else if (t.dataset.lib === 'back') { yS.lib = null; renderYt(); }
     else if (t.dataset.lib === 'likes') openLib('likes');
@@ -1455,7 +1468,9 @@
     const s = D.settings.ytSrc;
     $('#ytPick').innerHTML = s
       ? `${thumbImg(srcThumb(s))}<span><b>${esc(srcTitle(s))}</b><small>${esc(srcSub(s))}</small></span><em>変更</em>`
-      : `<span class="ph"><svg class="i"><use href="#i-search"/></svg></span><span><b>曲・プレイリストを選ぶ</b><small>検索・ライブラリ・リンクから</small></span><em>選ぶ</em>`;
+      : extPlay()
+        ? `<span class="ph"><svg class="i"><use href="#i-music"/></svg></span><span><b>YouTube Music アプリの曲をそのまま流す</b><small>曲を選ばなくてもはじめられます</small></span><em>選ぶ</em>`
+        : `<span class="ph"><svg class="i"><use href="#i-search"/></svg></span><span><b>曲・プレイリストを選ぶ</b><small>検索・ライブラリ・リンクから</small></span><em>選ぶ</em>`;
   }
 
   function renderHome() {
@@ -1674,7 +1689,7 @@
     $('#stYtVol').closest('.fld').hidden = ext;
     let h;
     if (ext) {
-      h = `勉強をはじめたとき（勉強中に曲を選び直したときも）に YouTube Music アプリ（入っていなければブラウザの YouTube Music）が開いて、自分のアカウントのまま再生します。YouTube Music Premium なら広告なしで、画面を消しても流れつづけます。再生を確かめたら、この画面に戻ってきてください。次の曲・シャッフル・音量は YouTube Music アプリやロック画面で操作します。${isIOS ? '開いたあと、左上の「◀ Steady formula」（またはアプリの切り替え）で戻れます。' : ''}`;
+      h = `Steady formula から YouTube Music アプリに勝手に切り替えることはありません。YouTube Music アプリで流している曲が、勉強中もそのまま流れます（自分のアカウントなので、YouTube Music Premium なら広告なし・画面を消しても流れます）。再生・一時停止・次の曲は、${ctlWhere()}で操作できます。曲を選んで「この曲を YouTube Music で開く」を押したときだけ、YouTube Music アプリに切り替わります。`;
     } else if (isIOS) {
       h = 'ほかのアプリに移らずに、この画面の中で流します。iPhone・iPad では、この画面の中のプレーヤーに YouTube のログインが届かないため（iPhone のブラウザの仕組みで、Safari の設定を変えても届きません）、YouTube Music Premium でも広告が流れます。広告が流れたときは、勉強中の画面のジャケット写真をタップするとプレーヤーが出て「スキップ」を押せます。広告なしで聴きたいときは「YouTube Music アプリ」を選んでください（再生は YouTube Music アプリに切り替わります）。';
     } else {
@@ -1992,15 +2007,15 @@ service cloud.firestore {
   $('#stYtVol').addEventListener('input', e => { D.settings.ytVol = Number(e.target.value); P.vol(D.settings.ytVol); save(); });
   $('#stPlay').addEventListener('click', e => {
     const b = e.target.closest('[data-play]');
-    if (!b || b.dataset.play === D.settings.ytWhere) return;
-    D.settings.ytWhere = b.dataset.play;
+    if (!b || b.dataset.play === D.settings.ytVia) return;
+    D.settings.ytVia = b.dataset.play;
     save();
     renderPlayHow();
     applyLayout();
     focus.removeAttribute('data-ytm');
     peek(false);
     if (extPlay()) { ytOff(); tapHint(false); } else preloadYT();
-    toast(extPlay() ? '勉強をはじめると YouTube Music アプリが開きます' : '曲はこのアプリの中で流します');
+    toast(extPlay() ? 'YouTube Music アプリで流している曲を、そのまま聴きます' : '曲はこのアプリの中で流します');
   });
   $('#stShuffle').addEventListener('change', e => { D.settings.shuffle = e.target.checked; P.setShuffle(D.settings.shuffle); save(); });
   // 設定：YouTube の API キーなど（この端末だけに保存。書き出しには入らない）
@@ -2089,10 +2104,11 @@ service cloud.firestore {
     tapHint(false);
     if (nx === 'yt') {
       const s = D.settings.ytSrc;
-      if (s && P.key !== YK.key(s)) { setTrack(srcTitle(s), srcSub(s)); setArt(firstId(s)); }
+      if (extPlay()) extShow(s);
+      else if (s && P.key !== YK.key(s)) { setTrack(srcTitle(s), srcSub(s)); setArt(firstId(s)); }
     }
     setSnd(nx === 'none' ? 'off' : 'music');
-    if (nx === 'yt' && !D.settings.ytSrc) openYt();
+    if (nx === 'yt' && !D.settings.ytSrc && !extPlay()) openYt();
   };
   const fsOK = document.fullscreenEnabled || document.webkitFullscreenEnabled;
   $('#cFull').hidden = !fsOK;
@@ -2110,7 +2126,6 @@ service cloud.firestore {
   });
   $('#fPeekOff').onclick = () => peek(false);
   // YouTube Music で再生：開いたことを覚えて、同じものでもう一度開かないようにする
-  $('#fOpen').addEventListener('click', () => { const s = D.settings.ytSrc; if (R && s) { R.ext = YK.key(s); saveRun(); } });
   $('#cBg').onclick = () => { const nb = BGS[(BGS.indexOf(bgNow()) + 1) % BGS.length]; setBg(nb); toast(`背景：${BG[nb].name}`); poke(); };
   document.addEventListener('keydown', e => {
     if (!focusOpen || dlg.open || ytDlg.open || e.target.closest('input,select,textarea,button')) return;
