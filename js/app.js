@@ -18,6 +18,9 @@
   const weekStart = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x; };
   const daysLeft = k => k ? Math.round((fromKey(k) - today0()) / 864e5) : null;
   const hm = t => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  const UA = navigator.userAgent;
+  const isIOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/.test(UA);
   const jdate = (t, y) => { const d = new Date(t); return `${y ? d.getFullYear() + '年' : ''}${d.getMonth() + 1}月${d.getDate()}日(${WD[d.getDay()]})`; };
   function fmtHM(sec) {
     const m = Math.round(sec / 60), h = Math.floor(m / 60), mm = m % 60;
@@ -87,7 +90,7 @@
   const KINDS = ['goals', 'mats', 'sessions'];
   const defaults = () => ({
     v: 3,
-    settings: { daily: 120, weekly: 600, mode: 'lofi', ytSrc: null, recent: [], lofiVol: 70, rainVol: 60, ytVol: 80, shuffle: false, mat: '', bg: 'city' },
+    settings: { daily: 120, weekly: 600, mode: 'lofi', ytSrc: null, recent: [], lofiVol: 70, rainVol: 60, ytVol: 80, shuffle: false, mat: '', bg: 'city', ytPlay: 'app' },
     su: 0, del: {},
     goals: [], mats: [], sessions: []
   });
@@ -118,6 +121,7 @@
     st.recent = (Array.isArray(st.recent) ? st.recent : []).map(cleanSrc).filter(Boolean).slice(0, 15);
     if (!['lofi', 'yt', 'none'].includes(st.mode)) st.mode = 'lofi';
     if (!BGS.includes(st.bg)) st.bg = 'city';
+    if (!['app', 'here'].includes(st.ytPlay)) st.ytPlay = 'app';
     const del = {};
     if (d.del && typeof d.del === 'object') for (const k in d.del) { const t = Number(d.del[k]); if (Number.isFinite(t)) del[k] = t; }
     const items = a => (Array.isArray(a) ? a : []).filter(x => x && typeof x === 'object' && typeof x.id === 'string');
@@ -329,7 +333,11 @@
   // 音楽ボタン：雨音のときは雨を止めて音楽に戻す
   function toggleMusic() {
     if (!R || R.mode === 'none') return;
-    if (R.snd === 'music' && !R.hold) setSnd('off'); else setSnd('music');
+    const on = !(R.snd === 'music' && !R.hold), ext = R.mode === 'yt' && extPlay() && !!D.settings.ytSrc, before = R.ext;
+    setSnd(on ? 'music' : 'off');
+    // YouTube Music アプリの再生は、このアプリからは止めたり再開したりできない
+    if (ext && on && R.ext === before) toast('YouTube Music アプリで再生を続けてください（「YouTube Music で再生」を押しても開けます）');
+    else if (ext && !on) toast('YouTube Music の再生は、YouTube Music アプリかロック画面で止めてください');
   }
   function stopAllSound() {
     if (rain.want) rain.pause();
@@ -337,10 +345,47 @@
     ytOff();
   }
 
-  // YouTube
+  // YouTube Music
+  // 再生のしかた：app = YouTube Music アプリ（自分のアカウント。Premium なら広告なし）／ here = このアプリの中のプレーヤー
+  // （アプリの中のプレーヤーには、iPhone の Safari などでは YouTube のログインが届かないので、Premium でも広告が出る）
+  const extPlay = () => D.settings.ytPlay !== 'here';
+  const gesture = () => !navigator.userActivation || navigator.userActivation.isActive;
+  function ytmUrl(s) {
+    const q = new URLSearchParams();
+    const v = firstId(s);
+    if (v) q.set('v', v);
+    if (s.kind === 'pl') q.set('list', s.list);
+    return 'https://music.youtube.com/watch?' + q.toString();
+  }
+  // Android は YouTube Music アプリを直接開く（入っていなければブラウザで開く）。iPhone・パソコンはリンクで開く
+  function ytmHref(s) {
+    const u = ytmUrl(s);
+    return isAndroid ? `intent://${u.slice(8)}#Intent;scheme=https;package=com.google.android.apps.youtube.music;S.browser_fallback_url=${encodeURIComponent(u)};end` : u;
+  }
+  const ytmTarget = () => isAndroid ? '' : ' target="_blank" rel="noopener"';
+  function openYTM(s) {
+    const href = ytmHref(s);
+    if (isAndroid) { location.href = href; return; }
+    const a = document.createElement('a');
+    a.href = href; a.target = '_blank'; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  // YouTube Music アプリで流す：選んだものが変わったときだけ（押したときに）アプリを開く。アプリの中のプレーヤーは使わない
+  function extOn(src) {
+    if (P.ready && P.playing()) P.pause();
+    const k = YK.key(src);
+    if (focus.dataset.ytm !== k) { focus.dataset.ytm = k; setTrack(srcTitle(src), srcSub(src)); setArt(firstId(src)); }
+    const o = $('#fOpen');
+    o.href = ytmHref(src);
+    if (isAndroid) o.removeAttribute('target'); else o.target = '_blank';
+    if (R && R.ext !== k && gesture()) { R.ext = k; saveRun(); openYTM(src); return true; }
+    return false;
+  }
   function ytOn() {
     const src = D.settings.ytSrc;
-    if (!src) { setTrack('流す曲が選ばれていません', '「曲を選ぶ」から選んでください'); setArt(''); return; }
+    if (!src) { setTrack('流す曲が選ばれていません', '「曲を選ぶ」から選んでください'); setArt(''); focus.removeAttribute('data-ytm'); return; }
+    if (extPlay()) { extOn(src); return; }
+    focus.removeAttribute('data-ytm');
     clearInterval(ytFT);
     ytOwnT = Date.now();
     const fresh = P.key !== YK.key(src);
@@ -356,6 +401,7 @@
   function ytOff() {
     clearTimeout(apT);
     tapHint(false);
+    peek(false);
     P.hold = false;
     if (P.pending) P.pending.autoplay = false;
     if (!P.ready) return;
@@ -380,6 +426,14 @@
   function tapHint(on) {
     $('#ytTap').hidden = !on;
     focus.classList.toggle('tapme', !!on);
+  }
+  // このアプリの中で流すとき：ジャケット写真をタップするとプレーヤーを出す（広告の「スキップ」を押せるように）
+  let peekT = 0;
+  function peek(on) {
+    clearTimeout(peekT);
+    focus.classList.toggle('peek', !!on);
+    $('#fPeekBar').hidden = !on;
+    if (on) peekT = setTimeout(() => peek(false), 30000);
   }
   const firstId = s => !s ? '' : s.kind === 'ids' ? s.ids[s.start || 0] : s.v || '';
   function srcThumb(s) { return s ? (YK.okThumb(s.thumb) || YK.thumb(firstId(s))) : ''; }
@@ -445,7 +499,8 @@
   }
   function updMedia() {
     if (!MS) return;
-    const kind = !R || R.snd === 'off' ? '' : R.snd === 'rain' ? 'rain' : R.mode;
+    let kind = !R || R.snd === 'off' ? '' : R.snd === 'rain' ? 'rain' : R.mode;
+    if (kind === 'yt' && extPlay()) kind = '';
     if (!kind || kind === 'none') { MS.playbackState = 'none'; return; }
     const art = [{ src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }];
     let title = 'Lo-fi', artist = 'Steady formula';
@@ -476,6 +531,7 @@
     focus.classList.remove('m-lofi', 'm-yt', 'm-none');
     focus.classList.add('m-' + mode);
     focus.classList.toggle('raining', rn);
+    focus.classList.toggle('ext', extPlay());
     focusCity.setRain(rn);
     const scene = focusOpen && (mode !== 'yt' || rn);
     if (scene && bg === 'city') focusCity.start(); else focusCity.stop();
@@ -561,6 +617,7 @@
   }
   function closeFocus() {
     focusOpen = false;
+    peek(false);
     focus.classList.remove('on', 'idle', 'raining');
     focus.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('focusing');
@@ -575,7 +632,7 @@
   // 再生位置のバー
   let seeking = false, pollN = 0;
   function pollYT() {
-    if (!focusOpen || curMode() !== 'yt' || !P.ready) return;
+    if (!focusOpen || curMode() !== 'yt' || !P.ready || extPlay()) return;
     if (++pollN % 4 === 0) P.track();
     const cur = P.time(), dur = P.dur();
     $('#ytDur').textContent = fmtMS(dur);
@@ -959,7 +1016,7 @@
   const yS = { q: '', type: 'video', res: null, err: '', busy: false, pls: null, lib: null, libErr: '', libBusy: false, titled: new Set() };
 
   function defaultTab() {
-    if (focusOpen && P.key && curMode() === 'yt') return 'now';
+    if (focusOpen && (P.key || (extPlay() && D.settings.ytSrc)) && curMode() === 'yt') return 'now';
     if (A.canSearch()) return 'search';
     return D.settings.recent.length ? 'recent' : 'search';
   }
@@ -1003,6 +1060,11 @@
 
   function paneNow() {
     const s = D.settings.ytSrc;
+    if (extPlay() && s) {
+      return `<p class="ysec">選んでいるもの</p>${yrow('data-yt-go="search"', { title: srcTitle(s), sub: srcSub(s), thumb: srcThumb(s) }, '変更')}
+        <div class="btns"><a class="btn sm primary" href="${esc(ytmHref(s))}"${ytmTarget()}>${ic('i-play')}YouTube Music で再生</a></div>
+        <p class="hint">YouTube Music アプリで、自分のアカウントで再生します。次の曲・シャッフルなどは YouTube Music アプリやロック画面で操作してください。</p>`;
+    }
     if (!P.key || !s) {
       return `<div class="yempty"><p>${s ? `「${esc(srcTitle(s))}」を選んでいます。勉強をはじめると再生します。` : 'まだ何も選んでいません。'}</p>
         <div class="btns"><button type="button" class="btn sm primary" data-yt-go="search"><svg class="i"><use href="#i-search"/></svg>検索する</button>
@@ -1052,7 +1114,8 @@
         return rows ? `<p class="ysec">${label}</p><div class="ylist">${rows}</div>` : '';
       };
       h += group(true, vid ? '曲（YouTube Music）' : 'アルバム（YouTube Music）') + group(false, vid ? '動画' : 'プレイリスト');
-      if (vid) h += '<p class="hint">選んだ曲から流しはじめて、同じ欄の曲を順番に流します（シャッフルがオンのときは、2曲目から順番が変わります）。</p>';
+      if (vid) h += extPlay() ? '<p class="hint">選んだ曲を YouTube Music アプリで再生します（続きは YouTube Music の自動再生で流れます）。</p>'
+        : '<p class="hint">選んだ曲から流しはじめて、同じ欄の曲を順番に流します（シャッフルがオンのときは、2曲目から順番が変わります）。</p>';
     }
     else h += `<p class="yempty">「lofi」「勉強用 BGM」「作業用 ピアノ」や、好きなアーティスト名で探せます。</p>`;
     return h;
@@ -1164,7 +1227,7 @@
       render();
       applyLayout();
       preloadYT();
-      toast(`「${srcTitle(src)}」を選びました`);
+      toast(`「${srcTitle(src)}」を選びました${extPlay() ? '。勉強をはじめると YouTube Music アプリで流れます' : ''}`);
     }
   }
   function pickFrom(code) {
@@ -1234,15 +1297,13 @@
   let preT;
   function preloadYT() {
     clearTimeout(preT);
+    if (extPlay()) return;
     if (D.settings.mode !== 'yt' || !D.settings.ytSrc || (R && focusOpen)) return;
     const src = D.settings.ytSrc;
     preT = setTimeout(() => { P.set(src, false).catch(() => { /* 再生するときにもう一度試す */ }); }, 700);
   }
 
   /* ---------- ホーム画面に追加 ---------- */
-  const UA = navigator.userAgent;
-  const isIOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const isAndroid = /Android/.test(UA);
   const isLine = /\bLine\//i.test(UA);
   const inApp = isLine || /FBAN|FBAV|FB_IAB|Instagram|Twitter|MicroMessenger|KAKAOTALK|YJApp|GSA\//.test(UA) || (isAndroid && /; wv\)/.test(UA));
   const iosOther = isIOS && /CriOS|FxiOS|EdgiOS/.test(UA);
@@ -1579,6 +1640,7 @@
     $('#stRainVol').value = D.settings.rainVol;
     $('#stYtVol').value = D.settings.ytVol;
     $('#stShuffle').checked = D.settings.shuffle;
+    renderPlayHow();
     const c = A.cfg();
     if (document.activeElement !== $('#stKey')) $('#stKey').value = c.key || '';
     if (document.activeElement !== $('#stClient')) $('#stClient').value = c.client || '';
@@ -1601,6 +1663,24 @@
       : '<p class="muted">YouTube Music で流したものが、ここに並びます。</p>';
     const hasDemo = D.goals.some(x => x.demo) || D.mats.some(x => x.demo) || D.sessions.some(x => x.demo);
     $('#demoBtn').textContent = hasDemo ? 'サンプルデータを消す' : 'サンプルデータで試す';
+  }
+
+  // 再生のしかた（YouTube Music アプリ／このアプリの中）
+  const YT_SIGNIN = 'https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fwww.youtube.com%2F';
+  function renderPlayHow() {
+    const ext = extPlay();
+    $$('#stPlay [data-play]').forEach(b => b.setAttribute('aria-checked', String((b.dataset.play === 'app') === ext)));
+    $('#stShuffleRow').hidden = ext;
+    $('#stYtVol').closest('.fld').hidden = ext;
+    let h;
+    if (ext) {
+      h = `YouTube Music アプリ（入っていなければブラウザの YouTube Music）で、自分のアカウントのまま再生します。YouTube Music Premium なら広告なしで、画面を消しても流れつづけます。勉強をはじめたとき（勉強中に曲を選び直したときも）にアプリが開くので、再生を確かめてからこの画面に戻ってきてください。次の曲・シャッフル・音量は YouTube Music アプリやロック画面で操作します。${isIOS ? '開いたあと、左上の「◀ Steady formula」（またはアプリの切り替え）で戻れます。' : ''}`;
+    } else if (isIOS) {
+      h = 'iPhone・iPad では、ブラウザ（Safari）がこのアプリの中のプレーヤーに YouTube のログインを渡さないため、YouTube Music Premium でも広告が流れます。広告が流れたときは、勉強中の画面のジャケット写真をタップするとプレーヤーが出て「スキップ」を押せます。広告なしで聴くなら「YouTube Music アプリ」を選んでください。';
+    } else {
+      h = `このブラウザで YouTube にログインしていると、Premium のアカウントとして広告なしで再生されることが多いです（ブラウザがサードパーティ Cookie を止めているときは広告が流れます）。<a href="${YT_SIGNIN}" target="_blank" rel="noopener">このブラウザで YouTube にログイン</a>。広告が流れたときは、勉強中の画面のジャケット写真をタップするとプレーヤーが出て「スキップ」を押せます。`;
+    }
+    $('#stPlayNote').innerHTML = h;
   }
 
   /* ---------- 背景の選択 ---------- */
@@ -1910,6 +1990,18 @@ service cloud.firestore {
   $('#stLofiVol').addEventListener('input', e => { D.settings.lofiVol = Number(e.target.value); radio.setVol(D.settings.lofiVol / 100); save(); });
   $('#stRainVol').addEventListener('input', e => { D.settings.rainVol = Number(e.target.value); rain.setVol(D.settings.rainVol / 100); save(); });
   $('#stYtVol').addEventListener('input', e => { D.settings.ytVol = Number(e.target.value); P.vol(D.settings.ytVol); save(); });
+  $('#stPlay').addEventListener('click', e => {
+    const b = e.target.closest('[data-play]');
+    if (!b || b.dataset.play === D.settings.ytPlay) return;
+    D.settings.ytPlay = b.dataset.play;
+    save();
+    renderPlayHow();
+    applyLayout();
+    focus.removeAttribute('data-ytm');
+    peek(false);
+    if (extPlay()) { ytOff(); tapHint(false); } else preloadYT();
+    toast(extPlay() ? '曲は YouTube Music アプリで流します' : '曲はこのアプリの中で流します');
+  });
   $('#stShuffle').addEventListener('change', e => { D.settings.shuffle = e.target.checked; P.setShuffle(D.settings.shuffle); save(); });
   // 設定：YouTube の API キーなど（この端末だけに保存。書き出しには入らない）
   ['stKey', 'stClient'].forEach(id => $('#' + id).addEventListener('change', () => {
@@ -2011,6 +2103,14 @@ service cloud.firestore {
     } catch (e) { /* 対応していない */ }
   };
   $('#cEnd').onclick = endStudy;
+  // このアプリの中で流しているとき、ジャケット写真をタップするとプレーヤーを出す／隠す（広告の「スキップ」用）
+  $('#fCover').addEventListener('click', () => {
+    if (!R || curMode() !== 'yt' || extPlay() || !P.ready) return;
+    peek(!focus.classList.contains('peek'));
+  });
+  $('#fPeekOff').onclick = () => peek(false);
+  // YouTube Music で再生：開いたことを覚えて、同じものでもう一度開かないようにする
+  $('#fOpen').addEventListener('click', () => { const s = D.settings.ytSrc; if (R && s) { R.ext = YK.key(s); saveRun(); } });
   $('#cBg').onclick = () => { const nb = BGS[(BGS.indexOf(bgNow()) + 1) % BGS.length]; setBg(nb); toast(`背景：${BG[nb].name}`); poke(); };
   document.addEventListener('keydown', e => {
     if (!focusOpen || dlg.open || ytDlg.open || e.target.closest('input,select,textarea,button')) return;

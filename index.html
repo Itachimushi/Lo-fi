@@ -216,8 +216,15 @@
         </section>
         <section class="card glass" id="ytCard">
           <h2>YouTube Music</h2>
-          <p class="muted">勉強中の画面や、ホームの「流すもの」から曲を選んで、このアプリの中で再生・操作できます。共有リンクからの再生は、設定なしで使えます。</p>
-          <label class="sw"><input id="stShuffle" type="checkbox"><span>シャッフル再生</span></label>
+          <p class="muted">勉強中の画面や、ホームの「流すもの」から曲を選んで流せます。共有リンクからの再生は、設定なしで使えます。</p>
+          <div class="fld play-fld"><span>再生のしかた</span>
+            <div class="seg2" id="stPlay" role="radiogroup" aria-label="再生のしかた">
+              <button type="button" role="radio" data-play="app">YouTube Music アプリ</button>
+              <button type="button" role="radio" data-play="here">このアプリの中</button>
+            </div>
+            <p class="hint" id="stPlayNote"></p>
+          </div>
+          <label class="sw" id="stShuffleRow"><input id="stShuffle" type="checkbox"><span>シャッフル再生</span></label>
           <label class="fld vol-only"><span>音量</span><input id="stYtVol" type="range" min="0" max="100"></label>
           <h3>アプリ内で検索・ライブラリを使う</h3>
           <p class="muted">検索には API キー（YouTube Data API）、自分のプレイリストと高く評価した曲を開くには YouTube Music（Google アカウント）への接続の設定が必要です（どちらも無料・最初に一度だけ）。この接続は、上の「アカウントと同期」のログインとは別のものです。</p>
@@ -272,6 +279,8 @@
     <div class="f-art"><div class="f-player" id="fPlayer"><div id="ytSlot"></div></div><div class="cover" id="fCover"></div></div>
     <div class="f-track"><b id="fTitle"></b><span id="fArtist"></span></div>
     <div class="f-seek"><span id="ytCur">0:00</span><input type="range" id="ytSeek" min="0" max="1000" value="0" aria-label="再生位置"><span id="ytDur">0:00</span></div>
+    <div class="f-ext"><a class="btn f-open" id="fOpen" href="https://music.youtube.com/" target="_blank" rel="noopener"><svg class="i"><use href="#i-play"/></svg>YouTube Music で再生</a><small>自分のアカウントで再生しています。曲の操作は YouTube Music アプリやロック画面で。</small></div>
+    <p class="f-hint" id="fPeekBar" hidden>広告はプレーヤーの「スキップ」で飛ばせます<button type="button" class="link" id="fPeekOff">隠す</button></p>
     <p class="f-hint" id="ytTap" hidden>音が出ないときは、上のプレーヤーの ▶ をタップしてください</p>
     <div class="f-stat">
       <div><span>今回</span><b id="fEl">00:00:00</b></div>
