@@ -1,4 +1,4 @@
-/* Lo-fi 勉強記録 — メイン */
+/* Steady formula — メイン */
 (function () {
   'use strict';
 
@@ -30,12 +30,65 @@
 
   const YK = window.YTKit, P = YK.P, A = YK.A;
   const VOL_OK = window.LofiAudio.VOL_OK;
+  const SY = window.SFSync;
+  const okColor = c => typeof c === 'string' && /^#[0-9a-f]{3,8}$/i.test(c) ? c : '';
+
+  /* ---------- 教材のアイコン ---------- */
+  const ICONS = {
+    book: '本', note: 'ノート', pen: '国語・作文', calc: '計算', math: '数学', flask: '理科・化学', atom: '物理', globe: '地理',
+    lang: '語学', temple: '歴史・社会', pc: 'パソコン', code: 'プログラミング', music: '音楽', palette: '美術', chart: '経済・統計', cap: '資格・受験'
+  };
+  const GUESS = [
+    [/英|単語|TOEIC|TOEFL|IELTS|English|語学|韓国語|中国語|フランス語|ドイツ語|スペイン語|リスニング|会話/i, 'lang'],
+    [/数学|数[ⅠⅡⅢIABC]|算数|微分|積分|math/i, 'math'],
+    [/統計|経済|簿記|会計|FP|株|グラフ/i, 'chart'],
+    [/物理|力学|電磁/, 'atom'],
+    [/化学|生物|理科|実験|science/i, 'flask'],
+    [/歴史|日本史|世界史|公民|政治|倫理|社会|法律|憲法/, 'temple'],
+    [/地理|地図|地学/, 'globe'],
+    [/プログラ|コード|情報|Python|Java|基本情報|応用情報|エンジニア/i, 'code'],
+    [/パソコン|PC|Excel|Word|オフィス|タイピング/i, 'pc'],
+    [/音楽|ピアノ|ギター|楽典/, 'music'],
+    [/美術|デッサン|絵|デザイン/, 'palette'],
+    [/漢字|国語|現代文|古文|漢文|作文|小論文|書道/, 'pen'],
+    [/資格|試験|検定|受験|大学|過去問/, 'cap'],
+    [/計算|電卓|そろばん/, 'calc'],
+    [/ノート|まとめ/, 'note']
+  ];
+  const guessIcon = t => { for (const [re, id] of GUESS) if (re.test(t || '')) return id; return 'book'; };
+  function cleanIcon(ic) {
+    if (!ic || typeof ic !== 'object') return null;
+    if (ic.t === 'p' && Object.prototype.hasOwnProperty.call(ICONS, ic.v)) return { t: 'p', v: ic.v };
+    if (ic.t === 'img' && typeof ic.v === 'string' && ic.v.length < 300000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(ic.v)) return { t: 'img', v: ic.v };
+    return null;
+  }
+  const iconOf = m => (m && m.icon) || { t: 'p', v: guessIcon(m && m.title) };
+  function iconHtml(ic, c, cls) {
+    return `<span class="mic${cls ? ' ' + cls : ''}" style="--c:${okColor(c) || COLORS[0]}">${ic.t === 'img' ? `<img src="${esc(ic.v)}" alt="">` : `<svg class="i"><use href="#m-${esc(ic.v)}"/></svg>`}</span>`;
+  }
+  const matIcon = (m, cls) => iconHtml(iconOf(m), m && m.color, cls);
+
+  /* ---------- 達成度のリング ---------- */
+  function setRing(el, p) {
+    const v = clamp(p || 0, 0, 1) * 100, c = $('.rv', el);
+    c.setAttribute('stroke-dasharray', `${v.toFixed(1)} 100`);
+    c.style.opacity = v > 0 ? '' : '0';
+    el.classList.toggle('hit', p >= 1);
+  }
+  function ring(p, cls, inner, label) {
+    const v = clamp(p || 0, 0, 1) * 100;
+    return `<span class="ring${cls ? ' ' + cls : ''}"${label ? ` role="img" aria-label="${esc(label)}"` : ''}><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="rt" cx="20" cy="20" r="16"/><circle class="rv" cx="20" cy="20" r="16" pathLength="100" stroke-dasharray="${v.toFixed(1)} 100"${v <= 0 ? ' style="opacity:0"' : ''}/></svg>${inner != null ? `<span class="rin">${inner}</span>` : ''}</span>`;
+  }
 
   /* ---------- データ ---------- */
+  // 名前が変わっても前のデータを読めるように、保存先の名前はそのまま
   const KEY = 'lofi-study-v1', RKEY = 'lofi-study-run', IKEY = 'lofi-study-install';
+  const BGS = ['city', 'night', 'sea'];
+  const KINDS = ['goals', 'mats', 'sessions'];
   const defaults = () => ({
-    v: 2,
-    settings: { daily: 120, weekly: 600, mode: 'lofi', ytSrc: null, recent: [], lofiVol: 70, rainVol: 60, ytVol: 80, shuffle: false, mat: '' },
+    v: 3,
+    settings: { daily: 120, weekly: 600, mode: 'lofi', ytSrc: null, recent: [], lofiVol: 70, rainVol: 60, ytVol: 80, shuffle: false, mat: '', bg: 'city' },
+    su: 0, del: {},
     goals: [], mats: [], sessions: []
   });
   // 取り込んだデータの YouTube 情報は形を確かめてから使う
@@ -64,23 +117,64 @@
     st.ytSrc = cleanSrc(st.ytSrc);
     st.recent = (Array.isArray(st.recent) ? st.recent : []).map(cleanSrc).filter(Boolean).slice(0, 15);
     if (!['lofi', 'yt', 'none'].includes(st.mode)) st.mode = 'lofi';
+    if (!BGS.includes(st.bg)) st.bg = 'city';
+    const del = {};
+    if (d.del && typeof d.del === 'object') for (const k in d.del) { const t = Number(d.del[k]); if (Number.isFinite(t)) del[k] = t; }
+    const items = a => (Array.isArray(a) ? a : []).filter(x => x && typeof x === 'object' && typeof x.id === 'string');
+    const mats = items(d.mats).map(m => {
+      const ic = cleanIcon(m.icon);
+      if (ic) m.icon = ic; else delete m.icon;
+      if (!okColor(m.color)) m.color = COLORS[0];
+      return m;
+    });
     return {
-      v: 2,
+      v: 3,
       settings: st,
-      goals: Array.isArray(d.goals) ? d.goals : [],
-      mats: Array.isArray(d.mats) ? d.mats : [],
-      sessions: Array.isArray(d.sessions) ? d.sessions.filter(s => s && Number.isFinite(s.start) && Number.isFinite(s.dur)) : []
+      su: Number(d.su) || 0,
+      del,
+      goals: items(d.goals),
+      mats,
+      sessions: items(d.sessions).filter(s => Number.isFinite(s.start) && Number.isFinite(s.dur))
     };
   }
   let D;
   try { D = normalize(JSON.parse(localStorage.getItem(KEY))); } catch (e) { D = defaults(); }
   let warned = false, T = null;
-  function save() {
-    T = null;
+
+  // 同期のために、項目ごとに「いつ変えたか（u）」と「いつ消したか（del）」を記録する
+  const sigOf = it => { const o = Object.assign({}, it); delete o.u; return SY.canon(o); };
+  let snapM = null, snapS = '';
+  function takeSnap() {
+    snapM = new Map();
+    for (const k of KINDS) for (const it of D[k]) snapM.set(k + ':' + it.id, sigOf(it));
+    snapS = SY.canon(SY.pickSettings(D.settings));
+  }
+  takeSnap();
+  function stamp() {
+    const now = Date.now(), seen = new Set();
+    for (const k of KINDS) {
+      for (const it of D[k]) {
+        const key = k + ':' + it.id;
+        seen.add(key);
+        if (snapM.get(key) !== sigOf(it)) it.u = now;
+      }
+    }
+    for (const key of snapM.keys()) if (!seen.has(key)) D.del[key.slice(key.indexOf(':') + 1)] = now;
+    const ss = SY.canon(SY.pickSettings(D.settings));
+    if (ss !== snapS) D.su = now;
+    takeSnap();
+  }
+  function writeLocal() {
     try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) {
       if (!warned) toast('この端末に保存できませんでした（プライベートブラウズなど）');
       warned = true;
     }
+  }
+  function save() {
+    T = null;
+    stamp();
+    writeLocal();
+    SY.push();
   }
   // 計測中のセッション：{ start, acc(ms), seg(区間の開始ms|null), mat, mode, snd('music'|'rain'|'off'), hold(音を止めている) }
   let R = null;
@@ -162,9 +256,36 @@
     toast(msg, '元に戻す', () => { D = normalize(JSON.parse(snap)); save(); render(); });
   }
 
-  /* ---------- 夜景 ---------- */
+  /* ---------- 背景（イラストの夜景・夜の街・昼の海） ---------- */
   const bgCity = new window.NightCity($('#bgCity'), 0, { moonY: .09, fps: 8, meteors: false });
   const focusCity = new window.NightCity($('#focusCity'), 7, { fps: 30 });
+  const rainFx = new window.RainFx($('#focusRain'));
+  const BG = {
+    city: { name: 'イラストの夜景', sub: '星と窓の灯り・流れ星が動きます', theme: '#0b1638' },
+    night: { name: '夜の街', sub: '写真', theme: '#0b1430' },
+    sea: { name: '昼の海', sub: '写真', theme: '#2d6f9a' }
+  };
+  // 写真の出典（Wikimedia Commons・CC BY-SA 4.0。縮小・トリミングして使っています）
+  const CREDITS = {
+    night: { title: 'Hong Kong Harbour Night 2019', author: 'Benh LIEU SONG', url: 'https://commons.wikimedia.org/wiki/File:Hong_Kong_Harbour_Night_2019-06-11.jpg' },
+    sea: { title: 'Nosy Iranja, Madagascar', author: 'Diego Delso', url: 'https://commons.wikimedia.org/wiki/File:Nosy_Iranja,_Madagascar,_2025-09-17,_DD_21.jpg' }
+  };
+  const bgNow = () => BGS.includes(D.settings.bg) ? D.settings.bg : 'city';
+  function applyBg() {
+    const bg = bgNow();
+    document.body.dataset.bg = bg;
+    focus.dataset.bg = bg;
+    const tm = document.querySelector('meta[name=theme-color]');
+    if (tm) tm.content = BG[bg].theme;
+    if (bg === 'city' && !focusOpen) bgCity.start(); else bgCity.stop();
+    applyLayout();
+  }
+  function setBg(bg) {
+    if (!BGS.includes(bg) || bg === D.settings.bg) return;
+    D.settings.bg = bg; save();
+    applyBg();
+    if (view === 'settings') renderBgPick();
+  }
 
   /* ---------- 音 ---------- */
   const radio = new window.LofiRadio();
@@ -319,7 +440,7 @@
     const kind = !R || R.snd === 'off' ? '' : R.snd === 'rain' ? 'rain' : R.mode;
     if (!kind || kind === 'none') { MS.playbackState = 'none'; return; }
     const art = [{ src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }];
-    let title = 'Lo-fi', artist = 'Lo-fi 勉強記録';
+    let title = 'Lo-fi', artist = 'Steady formula';
     if (kind === 'rain') title = '雨音';
     else if (kind === 'lofi') title = radio.loading ? 'Lo-fi を準備中…' : radio.title;
     else {
@@ -330,7 +451,7 @@
     const key = [kind, title, artist, art[0].src].join('|');
     if (key !== updMedia.k) {
       updMedia.k = key;
-      try { MS.metadata = new window.MediaMetadata({ title, artist, album: 'Lo-fi 勉強記録', artwork: art }); } catch (e) { /* 無視 */ }
+      try { MS.metadata = new window.MediaMetadata({ title, artist, album: 'Steady formula', artwork: art }); } catch (e) { /* 無視 */ }
       msHandler('nexttrack', kind === 'lofi' ? () => radio.advance() : kind === 'yt' ? () => P.next() : null);
       msHandler('previoustrack', kind === 'yt' ? () => P.prev() : null);
     }
@@ -343,15 +464,20 @@
   function nextMode(m) { const o = ['lofi', 'yt', 'none']; return o[(o.indexOf(m) + 1) % o.length]; }
 
   function applyLayout() {
-    const mode = curMode(), rn = raining();
+    const mode = curMode(), rn = raining(), bg = bgNow();
     focus.classList.remove('m-lofi', 'm-yt', 'm-none');
     focus.classList.add('m-' + mode);
     focus.classList.toggle('raining', rn);
     focusCity.setRain(rn);
-    if (focusOpen && (mode !== 'yt' || rn)) focusCity.start(); else focusCity.stop();
+    const scene = focusOpen && (mode !== 'yt' || rn);
+    if (scene && bg === 'city') focusCity.start(); else focusCity.stop();
+    rainFx.set(scene && rn && bg !== 'city');
     const nx = nextMode(mode);
     $('#cSwapLbl').textContent = `${MODE_NAME[nx]}に切替`;
     $('#cSwap').setAttribute('aria-label', $('#cSwapLbl').textContent);
+    const nb = BGS[(BGS.indexOf(bg) + 1) % BGS.length];
+    $('#cBg').setAttribute('aria-label', `背景：${BG[bg].name}（押すと${BG[nb].name}）`);
+    $('#cBg').title = $('#cBg').getAttribute('aria-label');
   }
 
   function updSoundUI() {
@@ -431,6 +557,7 @@
     focus.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('focusing');
     focusCity.stop();
+    rainFx.set(false);
     clearInterval(pollT);
     releaseWake();
     try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) { /* 無視 */ }
@@ -480,11 +607,21 @@
       $('#fEl').textContent = fmtClock(elapsed());
       const tk = dkey(now), tot = dayTotal(tk), goal = D.settings.daily * 60;
       $('#fToday').textContent = goal ? `${fmtHM(tot)} / ${fmtHM(goal)}` : fmtHM(tot);
-      $('#fBar').style.width = (goal ? clamp(tot / goal, 0, 1) * 100 : 0) + '%';
-      $('#fBar').classList.toggle('hit', goal > 0 && tot >= goal);
+      const p = goal ? tot / goal : 0;
+      setRing($('#fRing'), p);
+      $('#fPct').textContent = goal ? Math.floor(p * 100) + '%' : '—';
+      // 計測中に今日の目標に届いたら、ひとこと知らせる
+      if (goal && tot >= goal && updFocus.hitDay !== tk) {
+        if (updFocus.hitDay !== undefined && updFocus.prevTot < goal) toast('今日の目標を達成しました！');
+        updFocus.hitDay = tk;
+      }
+      if (updFocus.hitDay === undefined) updFocus.hitDay = '';
+      updFocus.prevTot = tot;
     }
     const m = R && matById(R.mat);
-    $('#fMat').textContent = m ? m.title : '';
+    const fm = $('#fMat');
+    const fk = m ? m.id + '|' + m.title + '|' + (m.icon ? m.icon.v.length + m.icon.v.slice(-12) : '') + m.color : '';
+    if (fm.dataset.k !== fk) { fm.dataset.k = fk; fm.innerHTML = m ? `${matIcon(m, 'sm')}<span>${esc(m.title)}</span>` : ''; }
     const paused = R && !R.seg;
     $('#fState').hidden = !paused;
     focus.classList.toggle('paused', !!paused);
@@ -688,13 +825,57 @@
     };
   }
 
+  // 写真ライブラリの画像を、正方形の小さなアイコンにする（同期しやすい大きさ）
+  async function iconFromFile(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((ok, ng) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ng; i.src = url; });
+      const w = img.naturalWidth, h = img.naturalHeight, sz = Math.min(w, h);
+      if (!sz) throw new Error('empty');
+      const OUT = 160;
+      let src = img, sx = (w - sz) / 2, sy = (h - sz) / 2, ss = sz;
+      // 大きな写真は半分ずつ縮めて、ギザギザを防ぐ
+      while (ss > OUT * 2) {
+        const n = Math.round(ss / 2), c = document.createElement('canvas');
+        c.width = c.height = n;
+        const g = c.getContext('2d');
+        g.imageSmoothingQuality = 'high';
+        g.drawImage(src, sx, sy, ss, ss, 0, 0, n, n);
+        src = c; sx = 0; sy = 0; ss = n;
+      }
+      const c = document.createElement('canvas');
+      c.width = c.height = OUT;
+      const g = c.getContext('2d');
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(src, sx, sy, ss, ss, 0, 0, OUT, OUT);
+      return c.toDataURL('image/jpeg', .84);
+    } finally { URL.revokeObjectURL(url); }
+  }
+
   function matDlg(id, goalId) {
     const m = id ? matById(id) : null;
     const units = ['ページ', '問', '章', '課', '語', '講'];
+    let icon = m && m.icon ? m.icon : null;
+    let color = m ? okColor(m.color) || COLORS[0] : COLORS[D.mats.length % COLORS.length];
     openDlg(`
       <form id="mf" class="df">
         <h2>${m ? '教材を編集' : '教材を追加'}</h2>
-        <label class="fld"><span>教材の名前</span><input id="mTitle" data-focus required maxlength="60" placeholder="例：英単語帳" value="${esc(m ? m.title : '')}"></label>
+        <div class="mtop">
+          <span id="icPrev" class="icprev"></span>
+          <label class="fld"><span>教材の名前</span><input id="mTitle" data-focus required maxlength="60" placeholder="例：英単語帳" value="${esc(m ? m.title : '')}"></label>
+        </div>
+        <div class="fld icp">
+          <span>アイコン</span>
+          <div class="icgrid" id="icGrid" role="radiogroup" aria-label="アイコン">
+            ${Object.keys(ICONS).map(k => `<button type="button" role="radio" data-ic="${k}" aria-label="${esc(ICONS[k])}" title="${esc(ICONS[k])}"><svg class="i"><use href="#m-${k}"/></svg></button>`).join('')}
+          </div>
+          <div class="icrow">
+            <label class="btn sm"><svg class="i"><use href="#i-image"/></svg>写真から選ぶ<input type="file" id="icFile" accept="image/*" hidden></label>
+            <div class="swatches" id="icCol" role="radiogroup" aria-label="色">
+              ${COLORS.map(c => `<button type="button" role="radio" data-col="${c}" style="--c:${c}" aria-label="色 ${c}"></button>`).join('')}
+            </div>
+          </div>
+        </div>
         <div class="row2">
           <label class="fld"><span>全体の量</span><input id="mTotal" type="number" min="1" inputmode="numeric" required value="${m ? m.total : ''}" placeholder="例：320"></label>
           <label class="fld"><span>単位</span><input id="mUnit" list="unitList" maxlength="8" value="${esc(m ? unitOf(m) : 'ページ')}"></label>
@@ -705,7 +886,7 @@
           <label class="fld"><span>目標</span><select id="mGoal"><option value="">なし</option>${D.goals.map(g => `<option value="${esc(g.id)}"${(m ? m.goal : goalId) === g.id ? ' selected' : ''}>${esc(g.title)}</option>`).join('')}</select></label>
           <label class="fld"><span>終える期限</span><input type="date" id="mDue" value="${esc(m ? m.due : '')}"></label>
         </div>
-        <small class="hint">期限を空にすると、目標の期限を使います。</small>
+        <small class="hint">期限を空にすると、目標の期限を使います。期限があると、予定どおり進んでいるかがわかります。</small>
         ${m ? `<label class="sw"><input type="checkbox" id="mDone"${m.done ? ' checked' : ''}><span>完了した教材にする（選択肢に出なくなります）</span></label>` : ''}
         <div class="acts">
           ${m ? '<button type="button" class="btn ghost danger" data-act="del">削除</button>' : ''}
@@ -714,6 +895,26 @@
         </div>
       </form>`);
     const f = $('#mf');
+    const shown = () => icon || { t: 'p', v: guessIcon($('#mTitle').value) };
+    function paint() {
+      const ic = shown();
+      $('#icPrev').innerHTML = iconHtml(ic, color, 'lg');
+      $$('#icGrid [data-ic]').forEach(b => b.setAttribute('aria-checked', String(ic.t === 'p' && b.dataset.ic === ic.v)));
+      $$('#icGrid [data-ic]').forEach(b => b.classList.toggle('auto', !icon && ic.t === 'p' && b.dataset.ic === ic.v));
+      $$('#icCol [data-col]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.col === color)));
+      $('#icGrid').style.setProperty('--c', color);
+    }
+    paint();
+    $('#mTitle').addEventListener('input', () => { if (!icon) paint(); });
+    $('#icGrid').onclick = e => { const b = e.target.closest('[data-ic]'); if (b) { icon = { t: 'p', v: b.dataset.ic }; paint(); } };
+    $('#icCol').onclick = e => { const b = e.target.closest('[data-col]'); if (b) { color = b.dataset.col; paint(); } };
+    $('#icFile').addEventListener('change', async e => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      try { icon = { t: 'img', v: await iconFromFile(file) }; paint(); }
+      catch (x) { toast('この画像は読み込めませんでした。別の写真を選んでください'); }
+    });
     f.onclick = e => {
       const b = e.target.closest('[data-act]');
       if (!b) return;
@@ -730,12 +931,14 @@
       e.preventDefault();
       const total = num($('#mTotal').value);
       if (!$('#mTitle').value.trim() || !total || total <= 0) return;
-      const rec = m || { id: uid(), color: COLORS[D.mats.length % COLORS.length], created: Date.now() };
+      const cur = clamp(Math.round(num($('#mCur').value) || 0), 0, 1e6);
+      const rec = m || { id: uid(), created: Date.now(), base: cur };
       Object.assign(rec, {
         title: $('#mTitle').value.trim(), total: Math.round(total), unit: $('#mUnit').value.trim() || 'ページ',
-        cur: clamp(Math.round(num($('#mCur').value) || 0), 0, 1e6), goal: $('#mGoal').value, due: $('#mDue').value,
+        cur, goal: $('#mGoal').value, due: $('#mDue').value, color,
         done: m ? $('#mDone').checked : false
       });
+      if (icon) rec.icon = icon; else delete rec.icon;
       if (!m) D.mats.push(rec);
       if (!m && !D.settings.mat) D.settings.mat = rec.id;
       save(); closeDlg(); render(); toast('保存しました');
@@ -819,7 +1022,7 @@
     const isKey = kind === 'key';
     return `<div class="yempty">
       <p>${isKey ? 'アプリの中で検索するには、YouTube の <b>API キー</b>が必要です（無料・最初に一度だけ）。'
-        : '自分のプレイリストと高く評価した曲を開くには、Google ログイン用の <b>OAuth クライアント ID</b> が必要です（無料・最初に一度だけ）。'}</p>
+        : '自分のプレイリストと高く評価した曲を開くには、YouTube アカウントに接続するための <b>OAuth クライアント ID</b> が必要です（無料・最初に一度だけ）。'}</p>
       <form class="sform" data-setup="${isKey ? 'key' : 'client'}"><input name="v" autocomplete="off" spellcheck="false" placeholder="${isKey ? 'API キーを貼り付け（AIza…）' : 'クライアント ID を貼り付け'}" aria-label="${isKey ? 'API キー' : 'OAuth クライアント ID'}"><button class="btn primary">保存</button></form>
       ${guideHtml()}
       <p class="hint">設定しなくても、「リンク」から YouTube Music の共有リンクを貼り付けて再生できます。</p>
@@ -843,10 +1046,10 @@
   function paneLib() {
     if (!A.token()) {
       if (!A.cfg().client) return setupBox('client');
-      if (!A.canLogin()) return '<p class="yempty">ログインは、https のアドレスで開いたときに使えます。</p>';
-      return `<div class="yempty"><p>${A.hadLogin() ? 'ログインの有効期限（約1時間）が切れました。' : ''}Google アカウントでログインすると、YouTube Music の自分のプレイリストと、高く評価した曲を開けます。</p>
-        <div class="btns"><button type="button" class="btn primary" data-login>Google でログイン</button></div>
-        <p class="hint">いったん Google のページに移動して、このアプリに戻ってきます${R ? '（計測中の時間はそのまま続きます）' : ''}。${isIOS && standalone() ? 'iPhone のホーム画面アプリではログインがうまく戻らないことがあります。そのときは Safari で開いてログインしてください。' : ''}</p></div>`;
+      if (!A.canLogin()) return '<p class="yempty">YouTube アカウントへの接続は、https のアドレスで開いたときに使えます。</p>';
+      return `<div class="yempty"><p>${A.hadLogin() ? '接続の有効期限（約1時間）が切れました。' : ''}YouTube アカウントに接続すると、YouTube Music の自分のプレイリストと、高く評価した曲を開けます。</p>
+        <div class="btns"><button type="button" class="btn primary" data-login>YouTube アカウントに接続</button></div>
+        <p class="hint">いったん Google のページに移動して、このアプリに戻ってきます${R ? '（計測中の時間はそのまま続きます）' : ''}。Steady formula のログインとは別です。${isIOS && standalone() ? 'iPhone のホーム画面アプリでは接続がうまく戻らないことがあります。そのときは Safari で開いて接続してください。' : ''}</p></div>`;
     }
     if (yS.lib) {
       const L = yS.lib;
@@ -863,7 +1066,7 @@
     else if (!yS.pls) { loadPlaylists(); h += loadingHtml(); }
     else if (!yS.pls.length) h += '<p class="yempty">プレイリストがありません。</p>';
     else h += `<div class="ylist">${yS.pls.map((p, i) => yrow(`data-lib="p:${i}"`, p, '')).join('')}</div>`;
-    h += `<div class="btns"><button type="button" class="btn sm ghost" data-logout>ログアウト</button></div>`;
+    h += `<div class="btns"><button type="button" class="btn sm ghost" data-logout>YouTube との接続を解除</button></div>`;
     return h;
   }
   async function loadPlaylists() {
@@ -958,7 +1161,7 @@
     else if (t.dataset.ytGo) { ytTab = t.dataset.ytGo; renderYt(); }
     else if (t.dataset.st) { yS.type = t.dataset.st; yS.res = null; yS.err = ''; renderYt(); if (yS.q) runSearch(); }
     else if (t.hasAttribute('data-login')) A.login('lib');
-    else if (t.hasAttribute('data-logout')) { A.logout(); yS.pls = null; yS.lib = null; renderYt(); renderSettings(); toast('ログアウトしました'); }
+    else if (t.hasAttribute('data-logout')) { A.logout(); yS.pls = null; yS.lib = null; renderYt(); renderSettings(); toast('YouTube との接続を解除しました'); }
     else if (t.hasAttribute('data-paste')) {
       navigator.clipboard.readText().then(v => { $('#yUrl').value = v.trim(); linkHint(); }, () => toast('貼り付けできませんでした。入力欄を長押しして貼り付けてください'));
     }
@@ -1078,7 +1281,7 @@
     $$('.view').forEach(el => { el.hidden = el.id !== 'v-' + v; });
     $$('[data-tab]').forEach(a => a.setAttribute('aria-current', a.dataset.tab === v ? 'page' : 'false'));
     render();
-    if (!focusOpen) bgCity.start();
+    if (!focusOpen && bgNow() === 'city') bgCity.start();
     if (changed) window.scrollTo(0, 0);
   }
   window.addEventListener('hashchange', route);
@@ -1093,26 +1296,53 @@
 
   function bar(p, cls) { return `<div class="bar${cls ? ' ' + cls : ''}"><i style="width:${clamp(p, 0, 1) * 100}%"></i></div>`; }
 
+  // 予定のペース：始めた日から期限の日の終わりまで、毎日同じだけ進むとしたときの「昨日までに終わっているはずの位置」
+  function pace(m) {
+    const due = matDue(m);
+    if (!due || !(m.total > 0)) return null;
+    const end = fromKey(due).getTime() + 864e5;
+    let from = Number.isFinite(m.created) ? m.created : Infinity;
+    let base = Number.isFinite(m.base) ? m.base : null;
+    let first = null;
+    for (const s of D.sessions) if (s.mat === m.id && (!first || s.start < first.start)) first = s;
+    if (first && first.start < from) { from = first.start; if (base == null && first.p0 != null) base = first.p0; }
+    if (!Number.isFinite(from)) from = Date.now();
+    if (base == null) base = m.cur;
+    base = clamp(base, 0, m.total);
+    from = new Date(from).setHours(0, 0, 0, 0);
+    if (end <= from) return null;
+    const t = today0().getTime();
+    const exp = base + (m.total - base) * clamp((t - from) / (end - from), 0, 1);
+    const perDay = (m.total - base) / Math.max(1, (end - from) / 864e5);
+    const diff = m.cur - exp, days = perDay > 0 ? diff / perDay : 0;
+    const over = Date.now() >= end;
+    const st = over ? 'bad' : days >= -0.5 ? 'ok' : days >= -3 ? 'warn' : 'bad';
+    return { exp, diff, days, st, over };
+  }
+
   function matRow(m) {
     const u = unitOf(m), due = matDue(m), dl = daysLeft(due), left = Math.max(0, m.total - m.cur);
+    const pct = matPct(m), done = m.cur >= m.total;
     const todayAdd = D.sessions.filter(s => s.mat === m.id && dkey(s.start) === dkey(Date.now()) && s.p1 != null && s.p0 != null)
       .reduce((a, s) => a + Math.max(0, s.p1 - s.p0), 0);
+    const pc = done ? null : pace(m);
     const bits = [];
-    if (m.cur >= m.total) bits.push('<b class="acc">完走！</b>');
-    else {
+    let chip = '';
+    if (done) chip = '<span class="pchip done"><svg class="i"><use href="#i-check"/></svg>完走</span>';
+    else if (pc) chip = `<span class="pchip ${pc.st}">${pc.over ? '期限切れ' : { ok: '順調', warn: 'やや遅れ', bad: '遅れ' }[pc.st]}</span>`;
+    if (!done) {
       bits.push(`残り${left}${esc(u)}`);
-      if (dl != null) {
-        if (dl < 0) bits.push('<b class="acc">期限を過ぎています</b>');
-        else bits.push(`あと${dl}日 · <b>1日${Math.ceil(left / (dl + 1))}${esc(u)}</b>で間に合う`);
-      }
+      if (dl != null && dl >= 0) bits.push(`あと${dl}日 · <b>1日${Math.ceil(left / (dl + 1))}${esc(u)}</b>で間に合う`);
+      if (pc && !pc.over) { const d = Math.round(pc.diff); bits.push(d > 0 ? `予定より${d}${esc(u)}先` : d < 0 ? `予定より${-d}${esc(u)}遅れ` : '予定どおり'); }
     }
-    if (todayAdd) bits.push(`今日 +${todayAdd}${esc(u)}`);
-    return `<div class="mat">
-      <i class="dot" style="--c:${esc(m.color || COLORS[0])}"></i>
+    if (todayAdd) bits.push(`<b class="up">今日 +${todayAdd}${esc(u)}</b>`);
+    const mark = pc && !pc.over ? `<s style="left:${(clamp(pc.exp / m.total, 0, 1) * 100).toFixed(1)}%" title="予定の位置"></s>` : '';
+    return `<div class="mat${done ? ' done' : ''}">
+      <span class="mring">${ring(pct, done ? 'hit' : '')}${matIcon(m)}</span>
       <div class="mi">
-        <div class="m1"><b>${esc(m.title)}</b><span>${m.cur} / ${m.total}${esc(u)}<em>${Math.round(matPct(m) * 100)}%</em></span></div>
-        ${bar(matPct(m), m.cur >= m.total ? 'hit' : '')}
-        <div class="ms">${bits.join(' · ')}</div>
+        <div class="m1"><b>${esc(m.title)}</b><span>${m.cur} / ${m.total}${esc(u)}<em>${Math.round(pct * 100)}%</em></span></div>
+        <div class="pbar">${bar(pct, done ? 'hit' : '')}${mark}</div>
+        <div class="ms">${chip}<span>${bits.join(' · ')}</span></div>
       </div>
       <button type="button" class="ib" data-emat="${esc(m.id)}" aria-label="${esc(m.title)}を編集"><svg class="i"><use href="#i-edit"/></svg></button>
     </div>`;
@@ -1160,9 +1390,13 @@
     const wt = vals.reduce((a, b) => a + b, 0);
     $('#wRange').textContent = `${ws.getMonth() + 1}/${ws.getDate()} – ${days[6].getMonth() + 1}/${days[6].getDate()}`;
     $('#wTot').textContent = fmtHM(wt);
-    $('#wGoal').textContent = wg ? `/ ${fmtHM(wg)}（${Math.round(wt / wg * 100)}%）` : '';
-    $('#wBar').style.width = (wg ? clamp(wt / wg, 0, 1) * 100 : 0) + '%';
-    $('#wBar').classList.toggle('hit', wg > 0 && wt >= wg);
+    $('#wGoal').textContent = wg ? `/ ${fmtHM(wg)}` : '';
+    $('#wRing').innerHTML = ring(wg ? wt / wg : 0, 'lg' + (wg && wt >= wg ? ' hit' : ''), wg ? `<b>${Math.floor(wt / wg * 100)}</b><small>%</small>` : '<b>–</b>', wg ? `今週の達成度 ${Math.floor(wt / wg * 100)}%` : '今週の目標は未設定');
+    const hitN = goal ? vals.filter(v => v >= goal).length : 0;
+    $('#wDots').innerHTML = goal ? `<span class="wd">${days.map((d, i) => {
+      const k = dkey(d), c = k > tk ? 'f' : vals[i] >= goal ? 'hit' : vals[i] > 0 ? 'part' : 'none';
+      return `<i class="${c}${k === tk ? ' now' : ''}" title="${WD[d.getDay()]} ${fmtHM(vals[i])}"></i>`;
+    }).join('')}</span><span>1日の目標を達成 <b>${hitN}</b>日</span>` : '';
     const max = Math.max(goal, ...vals, 1);
     $('#wk').innerHTML = `<div class="plot">${goal ? `<div class="gl" style="bottom:${goal / max * 100}%"><span>目標 ${fmtShort(goal)}</span></div>` : ''}
       ${vals.map((v, i) => `<div class="bv${dkey(days[i]) === tk ? ' today' : ''}"><i class="${goal && v >= goal ? 'hit' : ''}" style="height:${v / max * 100}%"></i></div>`).join('')}</div>
@@ -1180,10 +1414,13 @@
     $('#hDate').textContent = jdate(now);
     $('#hTime').textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
     const tot = dayTotal(dkey(now)), goal = D.settings.daily * 60;
-    $('#hToday').textContent = fmtHM(tot);
+    $('#hToday').innerHTML = esc(fmtHM(tot)).replace(/[^\d]+/g, u => `<small>${u}</small>`);
     $('#hGoal').textContent = goal ? `/ 目標 ${fmtHM(goal)}` : '';
-    $('#hBar').style.width = (goal ? clamp(tot / goal, 0, 1) * 100 : 0) + '%';
-    $('#hBar').classList.toggle('hit', goal > 0 && tot >= goal);
+    const p = goal ? tot / goal : 0, hr = $('#hRing');
+    setRing(hr, p);
+    hr.classList.toggle('nogoal', !goal);
+    $('#hPct').textContent = goal ? Math.floor(p * 100) : '–';
+    hr.setAttribute('aria-label', goal ? `今日の達成度 ${Math.floor(p * 100)}%` : '今日の目標は未設定');
     const st = streak();
     $('#hSub').textContent = goal && tot >= goal ? `今日の目標達成！ · 連続${st}日` : goal ? `あと${fmtHM(goal - tot)} · 連続${st}日` : `連続${st}日`;
     $('#goLbl').textContent = R ? `計測中 ${fmtClock(elapsed())} — 画面に戻る` : '勉強をはじめる';
@@ -1197,13 +1434,14 @@
     const mt = rangeTotal(ms, mDays), wt = rangeTotal(ws, 7), td = dayTotal(tk);
     let hit = 0;
     for (let i = 0; i < mDays; i++) if (goal && dayTotal(dkey(addDays(ms, i))) >= goal) hit++;
+    const wg = D.settings.weekly * 60;
     const tiles = [
-      ['今日', fmtHM(td), goal ? `目標の${Math.round(td / goal * 100)}%` : ''],
-      ['今週', fmtHM(wt), D.settings.weekly ? `目標の${Math.round(wt / (D.settings.weekly * 60) * 100)}%` : ''],
-      [`${now.getMonth() + 1}月`, fmtHM(mt), `1日平均 ${fmtHM(mt / mDays)}`],
-      ['連続', `${streak()}日`, goal ? `今月の達成 ${hit}日` : '']
+      ['今日', fmtHM(td), goal ? `目標の${Math.round(td / goal * 100)}%` : '', goal ? td / goal : null],
+      ['今週', fmtHM(wt), wg ? `目標の${Math.round(wt / wg * 100)}%` : '', wg ? wt / wg : null],
+      [`${now.getMonth() + 1}月`, fmtHM(mt), `1日平均 ${fmtHM(mt / mDays)}`, null],
+      ['連続', `${streak()}日`, goal ? `今月の達成 ${hit}日` : '', goal ? hit / mDays : null]
     ];
-    $('#lStats').innerHTML = tiles.map(t => `<div class="stat glass"><span>${t[0]}</span><b>${t[1]}</b><small>${t[2]}</small></div>`).join('');
+    $('#lStats').innerHTML = tiles.map(t => `<div class="stat glass">${t[3] != null ? ring(t[3], t[3] >= 1 ? 'hit' : '') : ''}<span>${t[0]}</span><b>${t[1]}</b><small>${t[2]}</small></div>`).join('');
 
     // ヒートマップ（16週）
     const weeks = 16, start = addDays(weekStart(now), -(weeks - 1) * 7);
@@ -1238,7 +1476,7 @@
       const pg = m && s.p1 != null ? `<span class="pg">${s.p0 != null ? s.p0 + '→' : ''}${s.p1}${esc(unitOf(m))}${s.p0 != null ? `（+${Math.max(0, s.p1 - s.p0)}）` : ''}</span>` : '';
       html += `<div class="srow">
         <div class="st">${hm(s.start)}<span>${hm(s.start + s.dur * 1000)}</span></div>
-        <div class="sm"><div><b>${fmtHM(s.dur)}</b>${m ? `<span class="mt"><i class="dot" style="--c:${esc(m.color || COLORS[0])}"></i>${esc(m.title)}</span>` : ''}${pg}</div>${s.memo ? `<p class="memo">${esc(s.memo)}</p>` : ''}</div>
+        <div class="sm"><div><b>${fmtHM(s.dur)}</b>${m ? `<span class="mt">${matIcon(m, 'xs')}${esc(m.title)}</span>` : ''}${pg}</div>${s.memo ? `<p class="memo">${esc(s.memo)}</p>` : ''}</div>
         <button type="button" class="ib" data-esess="${esc(s.id)}" aria-label="この記録を編集"><svg class="i"><use href="#i-edit"/></svg></button>
       </div>`;
     }
@@ -1258,6 +1496,17 @@
       <div><span>今週</span><b>${fmtHM(wt)}</b>${bar(wg ? wt / wg : 0, wg && wt >= wg ? 'hit' : '')}<small>${wg ? Math.round(wt / wg * 100) + '%' : '目標なし'}</small></div>`;
 
     const timeOf = ids => D.sessions.filter(s => ids.includes(s.mat)).reduce((a, s) => a + s.dur, 0);
+    // 目標の中の教材の状態をまとめたチップ
+    const gstat = ms => {
+      const c = { done: 0, ok: 0, warn: 0, bad: 0 };
+      for (const m of ms) { if (m.cur >= m.total) c.done++; else { const p = pace(m); if (p) c[p.st]++; } }
+      const out = [];
+      if (c.done) out.push(`<span class="pchip done">完走 ${c.done}</span>`);
+      if (c.ok) out.push(`<span class="pchip ok">順調 ${c.ok}</span>`);
+      if (c.warn) out.push(`<span class="pchip warn">やや遅れ ${c.warn}</span>`);
+      if (c.bad) out.push(`<span class="pchip bad">遅れ ${c.bad}</span>`);
+      return out.length ? `<div class="gchips">${out.join('')}</div>` : '';
+    };
     let html = '';
     for (const g of D.goals.slice().sort((a, b) => (a.due || '9') < (b.due || '9') ? -1 : 1)) {
       const ms = D.mats.filter(m => m.goal === g.id);
@@ -1270,7 +1519,7 @@
           ${g.note ? `<p class="note">${esc(g.note)}</p>` : ''}</div>
           <button type="button" class="ib" data-egoal="${esc(g.id)}" aria-label="目標を編集"><svg class="i"><use href="#i-edit"/></svg></button>
         </div>
-        <div class="gp"><b>${Math.round(pct * 100)}<small>%</small></b><div>${bar(pct, pct >= 1 ? 'hit big' : 'big')}<span>教材の平均進度 · 勉強時間 ${fmtHM(timeOf(ms.map(m => m.id)))}</span></div></div>
+        <div class="gp">${ring(pct, 'xl' + (pct >= 1 ? ' hit' : ''), `<b>${Math.round(pct * 100)}</b><small>%</small>`, `目標の達成度 ${Math.round(pct * 100)}%`)}<div><b class="gpl">教材の進み具合</b>${gstat(ms)}<span>勉強時間 ${fmtHM(timeOf(ms.map(m => m.id)))}${ms.length ? ` · 教材 ${ms.length}冊` : ''}</span></div></div>
         <div class="mlist">${ms.map(matRow).join('') || '<p class="muted">この目標で使う教材を追加しましょう。</p>'}</div>
         <button type="button" class="btn ghost sm" data-addmat="${esc(g.id)}"><svg class="i"><use href="#i-plus"/></svg>この目標に教材を追加</button>
       </article>`;
@@ -1302,19 +1551,229 @@
     $('#gOrigin').textContent = location.origin;
     $('#gRedirect').textContent = A.redirectUri();
     let lr;
-    if (A.token()) lr = `<span class="ok-badge">ログイン中</span><button type="button" class="btn sm ghost" id="stLogout">ログアウト</button>`;
-    else if (!c.client) lr = '<span>クライアント ID を入れると、Google でログインできます。</span>';
-    else if (!A.canLogin()) lr = '<span>ログインは、https のアドレスで開いたときに使えます。</span>';
-    else lr = `<button type="button" class="btn sm primary" id="stLogin">Google でログイン</button><span>${A.hadLogin() ? '有効期限（約1時間）が切れました' : ''}</span>`;
+    if (A.token()) lr = `<span class="ok-badge"><svg class="i"><use href="#i-check"/></svg>YouTube に接続中</span><button type="button" class="btn sm ghost" id="stLogout">接続を解除</button>`;
+    else if (!c.client) lr = '<span>クライアント ID を入れると、YouTube アカウントに接続できます。</span>';
+    else if (!A.canLogin()) lr = '<span>接続は、https のアドレスで開いたときに使えます。</span>';
+    else lr = `<button type="button" class="btn sm primary" id="stLogin">YouTube アカウントに接続</button><span>${A.hadLogin() ? '有効期限（約1時間）が切れました' : ''}</span>`;
     $('#loginRow').innerHTML = lr;
     if ($('#stLogin')) $('#stLogin').onclick = () => A.login('settings');
-    if ($('#stLogout')) $('#stLogout').onclick = () => { A.logout(); yS.pls = null; yS.lib = null; renderSettings(); toast('ログアウトしました'); };
+    if ($('#stLogout')) $('#stLogout').onclick = () => { A.logout(); yS.pls = null; yS.lib = null; renderSettings(); toast('YouTube との接続を解除しました'); };
+    renderAcctCard();
+    renderBgPick();
     const L = D.settings.recent;
     $('#recentList').innerHTML = L.length ? L.map((s, i) => `<div class="lk">${thumbImg(srcThumb(s))}<span><b>${esc(srcTitle(s))}</b><small>${esc(srcSub(s))}</small></span>
         <button type="button" class="ib" data-rdel="${i}" aria-label="履歴から削除"><svg class="i"><use href="#i-close"/></svg></button></div>`).join('')
       : '<p class="muted">YouTube Music で流したものが、ここに並びます。</p>';
     const hasDemo = D.goals.some(x => x.demo) || D.mats.some(x => x.demo) || D.sessions.some(x => x.demo);
     $('#demoBtn').textContent = hasDemo ? 'サンプルデータを消す' : 'サンプルデータで試す';
+  }
+
+  /* ---------- 背景の選択 ---------- */
+  function renderBgPick() {
+    const cur = bgNow();
+    $('#bgPick').innerHTML = BGS.map(k => `<button type="button" role="radio" aria-checked="${k === cur}" data-bg="${k}"><span class="th th-${k}"></span><b>${BG[k].name}</b><small>${BG[k].sub}</small></button>`).join('');
+    const c = CREDITS[cur];
+    $('#bgCredit').innerHTML = c
+      ? `写真：<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.title)}</a>（${esc(c.author)} / Wikimedia Commons）· <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ja" target="_blank" rel="noopener">CC BY-SA 4.0</a> · 縮小とトリミングをしています`
+      : 'アプリの中で描いている夜景です。雨音のときは雨が降ります。';
+  }
+
+  /* ---------- アカウントと同期 ---------- */
+  const SS = SY.S;
+  const signedIn = () => SS.phase === 'in' || (SS.phase === 'loading' && !!SS.user);
+  function syncText() {
+    if (SS.phase === 'loading') return SS.sync === 'offline' ? 'オフライン' : '確認中…';
+    return { saving: '同期中…', ok: SS.at ? `同期済み ${hm(SS.at)}` : '同期済み', offline: 'オフライン（つながったら同期します）', err: '同期できません', idle: '' }[SS.sync] || '';
+  }
+  const userName = () => SS.user ? (SS.user.name || SS.user.email || 'アカウント') : '';
+  function avatar() {
+    const u = SS.user;
+    if (u && u.photo && /^https:\/\/[\w.-]+\.googleusercontent\.com\//.test(u.photo)) return `<img src="${esc(u.photo)}" alt="" referrerpolicy="no-referrer">`;
+    return esc((userName().trim()[0] || '?').toUpperCase());
+  }
+  let acctOpen = false, acctMode = 'login', acctKey = '';
+  // ダイアログを作り直すのは、ログイン状態そのものが変わったときだけ（同期の表示はその場で書き換える）
+  const acctPhaseKey = () => signedIn() ? `in|${SS.user ? SS.user.uid : ''}` : SS.phase;
+  function renderAcct() {
+    const b = $('#acctBtn'), inn = signedIn();
+    b.classList.toggle('in', inn);
+    b.dataset.sync = inn ? (SS.phase === 'loading' ? 'loading' : SS.sync) : '';
+    $('#acctLbl').textContent = inn ? 'ログイン中' : '未ログイン';
+    $('#acctAv').innerHTML = inn ? avatar() : ic('i-user');
+    const t = inn ? `ログイン中：${userName()}（${syncText()}）` : '未ログイン：押すとログインできます';
+    b.setAttribute('aria-label', t);
+    b.title = t;
+    $('#foot').textContent = inn ? `Steady formula · ${userName()} で同期` : 'Steady formula · ログインしていません（データはこの端末だけ）';
+    if (view === 'settings') renderAcctCard();
+    if (!acctOpen || !dlg.open) return;
+    if (acctKey === acctPhaseKey()) {
+      const s = $('#aSync');
+      if (s && acctMode === 'me') s.innerHTML = syncLine();
+      return;
+    }
+    // ログインできたら、ダイアログを閉じて知らせる
+    if (SS.phase === 'in' && ['login', 'signup'].includes(acctMode)) {
+      closeDlg();
+      toast(acctMode === 'signup' ? 'アカウントを作りました。データを同期します' : 'ログインしました。データを同期します');
+    } else if (acctMode === 'logout' && !signedIn()) {
+      acctKey = acctPhaseKey(); // ログアウトの処理が閉じる
+    } else acctDlg(acctMode);
+  }
+  const syncLine = () => `<div class="acct-st in" data-sync="${esc(SS.phase === 'loading' ? 'loading' : SS.sync)}"><span class="st-dot"></span><b>ログイン中</b><span>${esc(syncText())}</span></div>${SS.sync === 'err' && SS.err ? `<p class="hint bad">${esc(SS.err)}</p>` : ''}`;
+  const meLine = () => `<div class="acct-me"><span class="av lg">${avatar()}</span><div><b title="${esc(userName())}">${esc(userName())}</b>${SS.user && SS.user.name && SS.user.email ? `<small>${esc(SS.user.email)}</small>` : ''}</div></div>`;
+  function renderAcctCard() {
+    let h;
+    if (SS.phase === 'off') {
+      h = `<p class="muted">ログインすると、記録・目標・教材をスマホとパソコンなど、いくつもの端末で共有できます。使い始めるには、最初に一度だけ無料の Firebase の準備が必要です。</p>
+        <div class="acct-st"><span class="st-dot"></span><b>未ログイン</b><span>ログインの準備がまだです</span></div>
+        <div class="btns"><button type="button" class="btn primary sm" data-acct="setup">準備のしかた</button></div>`;
+    } else if (!signedIn()) {
+      h = `<p class="muted">ログインすると、記録・目標・教材がほかの端末と自動で同期されます。ログインしなくても、この端末だけで使えます。</p>
+        <div class="acct-st"><span class="st-dot"></span><b>未ログイン</b><span>データはこの端末だけに保存</span></div>
+        <div class="btns"><button type="button" class="btn primary sm" data-acct="login">ログイン</button><button type="button" class="btn sm" data-acct="signup">アカウントを作る</button></div>`;
+    } else {
+      h = `${meLine()}${syncLine()}
+        <p class="hint">記録・目標・教材・1日の目標・背景などが同期されます（音量はそれぞれの端末で決めます）。</p>
+        <div class="btns"><button type="button" class="btn sm" data-acct="sync"><svg class="i"><use href="#i-sync"/></svg>今すぐ同期</button><button type="button" class="btn sm ghost" data-acct="logout">ログアウト</button></div>`;
+    }
+    if (SY.cfgSource() === 'local') h += `<p class="hint">Firebase の設定はこの端末だけに保存されています。<button type="button" class="link" data-acct="cfgdel">設定を消す</button></p>`;
+    $('#acctInfo').innerHTML = h;
+    $('#dataNote').textContent = signedIn()
+      ? 'ログイン中なので、記録はこの端末とアカウントの両方に保存され、ほかの端末と同期されます。念のため、ときどき書き出しておくと安心です。'
+      : '記録はこの端末のブラウザの中に保存されます。ログインすると、ほかの端末とも自動で同期されます。';
+  }
+
+  const G_LOGO = '<svg class="g" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
+  const RULES = `rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/{doc=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}`;
+  function acctDlg(mode) {
+    if (SS.phase === 'off') mode = 'setup';
+    else if (signedIn() && mode !== 'logout') mode = 'me';
+    else if (!signedIn() && (mode === 'me' || mode === 'logout' || mode === 'setup')) mode = 'login';
+    acctMode = mode; acctKey = acctPhaseKey();
+    let h;
+    if (mode === 'setup') {
+      h = `<form class="df" id="af"><h2>ログインの準備</h2>
+        <p class="muted">ログインと同期には、Google の無料サービス「Firebase」を使います。最初に一度だけ、次の準備をしてください（10分ほど）。</p>
+        <ol class="steps">
+          <li><a href="https://console.firebase.google.com/" target="_blank" rel="noopener">Firebase コンソール</a>で「プロジェクトを作成」（名前は自由。Google アナリティクスはオフで大丈夫）</li>
+          <li>「構築」→「Authentication」→「始める」。ログイン方法で「メール / パスワード」と「Google」を有効にする</li>
+          <li>Authentication の「設定」→「承認済みドメイン」に <code>${esc(location.hostname)}</code> を追加</li>
+          <li>「構築」→「Firestore Database」→「データベースを作成」（本番環境モード）。「ルール」に下のルールを貼り付けて「公開」</li>
+          <li>プロジェクトの概要で「&lt;/&gt;」（ウェブ）を押してアプリを登録し、表示される <code>firebaseConfig</code> をコピーして、下に貼り付ける</li>
+        </ol>
+        <div class="copyrow"><span>Firestore のルール</span><code class="pre">${esc(RULES)}</code><button type="button" class="btn sm" data-copy>コピー</button></div>
+        <label class="fld"><span>firebaseConfig を貼り付け</span><textarea id="cfTxt" rows="5" spellcheck="false" placeholder="const firebaseConfig = { apiKey: &quot;…&quot;, authDomain: &quot;…&quot;, … };"></textarea></label>
+        <p class="hint">ここに貼り付けた設定は、この端末だけに保存されます。すべての端末で使えるようにするには、GitHub の <code>js/firebase-config.js</code> に書きます（README を参照）。</p>
+        <div class="acts"><button type="button" class="btn ghost" data-act="cancel">閉じる</button><button class="btn primary">保存してログインへ</button></div></form>`;
+    } else if (mode === 'me') {
+      h = `<div class="df" id="af"><h2>アカウント</h2>${meLine()}<div id="aSync">${syncLine()}</div>
+        <p class="hint">この端末の記録・目標・教材は、同じアカウントでログインしているほかの端末と自動で同期されます。</p>
+        <div class="acts"><button type="button" class="btn ghost" data-act="cancel">閉じる</button><button type="button" class="btn" data-acct="logout">ログアウト</button><button type="button" class="btn primary" data-acct="sync"><svg class="i"><use href="#i-sync"/></svg>今すぐ同期</button></div></div>`;
+    } else if (mode === 'logout') {
+      h = `<form class="df" id="af"><h2>ログアウト</h2>
+        <p>ログアウトすると、この端末はほかの端末と同期しなくなります。記録はこの端末に残ります。</p>
+        <label class="sw"><input type="checkbox" id="aWipe"><span>この端末のデータも消す（アカウントとほかの端末のデータは消えません）</span></label>
+        <div class="acts"><button type="button" class="btn ghost" data-act="cancel">キャンセル</button><button class="btn primary">ログアウト</button></div></form>`;
+    } else {
+      const up = mode === 'signup', rs = mode === 'reset';
+      const hn = SY.hint();
+      h = `<form class="df acct-f" id="af" novalidate><h2>${up ? 'アカウントを作る' : rs ? 'パスワードの再設定' : 'ログイン'}</h2>
+        <p class="muted">${rs ? '登録したメールアドレスに、パスワードを決め直すためのメールを送ります。' : 'ログインすると、記録・目標・教材がスマホやパソコンなど、ほかの端末と自動で同期されます。いまこの端末にある記録も、そのまま引き継がれます。'}</p>
+        ${rs ? '' : `<button type="button" class="btn gbtn" data-acct="google">${G_LOGO}Google で${up ? '登録' : 'ログイン'}</button><div class="or"><span>またはメールアドレスで</span></div>`}
+        <label class="fld"><span>メールアドレス</span><input type="email" id="aEmail" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" required value="${esc(hn && hn.email || '')}"></label>
+        ${rs ? '' : `<label class="fld"><span>パスワード${up ? '（6文字以上）' : ''}</span><input type="password" id="aPw" autocomplete="${up ? 'new-password' : 'current-password'}" minlength="6" required></label>`}
+        <p class="hint bad" id="aErr" role="alert" hidden></p>
+        <div class="acts"><button type="button" class="btn ghost" data-act="cancel">閉じる</button><button class="btn primary" id="aGo">${up ? '登録してログイン' : rs ? 'メールを送る' : 'ログイン'}</button></div>
+        <div class="alinks">${mode === 'login' ? '<button type="button" class="link" data-acct="signup">はじめての方：アカウントを作る</button><button type="button" class="link" data-acct="reset">パスワードを忘れた</button>' : '<button type="button" class="link" data-acct="login">ログインに戻る</button>'}</div>
+        ${isIOS && standalone() && !rs ? '<p class="hint">ホーム画面のアプリで Google ログインがうまくいかないときは、メールアドレスでログインしてください。</p>' : ''}
+      </form>`;
+    }
+    openDlg(h);
+    acctOpen = true;
+    const f = $('#af');
+    const err = m => { const e = $('#aErr'); if (e) { e.textContent = m || ''; e.hidden = !m; } else if (m) toast(m); };
+    const busy = on => { $$('button', f).forEach(b => { b.disabled = on; }); f.classList.toggle('busy', on); };
+    f.addEventListener('click', e => { if (e.target.closest('[data-act=cancel]')) closeDlg(); });
+    f.onsubmit = async e => {
+      e.preventDefault();
+      if (mode === 'setup') {
+        const c = SY.parseCfg($('#cfTxt').value);
+        if (!c) { toast('firebaseConfig を読み取れませんでした。apiKey・authDomain・projectId・appId が入っているか確かめてください'); return; }
+        SY.saveCfg(c);
+        initSync();
+        toast('Firebase の設定を保存しました');
+        acctDlg('login');
+        return;
+      }
+      if (mode === 'logout') {
+        const wipe = $('#aWipe').checked;
+        busy(true);
+        const res = await SY.logout();
+        busy(false);
+        if (!res.ok) { toast(res.msg || 'ログアウトできませんでした'); return; }
+        if (wipe) { D = defaults(); takeSnap(); writeLocal(); render(); applyBg(); }
+        closeDlg();
+        toast(wipe ? 'ログアウトして、この端末のデータを消しました' : 'ログアウトしました');
+        return;
+      }
+      const email = $('#aEmail').value.trim(), pw = $('#aPw') ? $('#aPw').value : '';
+      if (!email) { err('メールアドレスを入れてください'); return; }
+      if (mode !== 'reset' && pw.length < 6) { err(mode === 'signup' ? 'パスワードは6文字以上にしてください' : 'パスワードを入れてください'); return; }
+      err(''); busy(true);
+      const res = mode === 'signup' ? await SY.signupEmail(email, pw) : mode === 'reset' ? await SY.resetPw(email) : await SY.loginEmail(email, pw);
+      if (!f.isConnected) return;
+      busy(false);
+      if (res.ok) {
+        if (mode === 'reset') { toast('メールを送りました。届いたメールからパスワードを決め直してください'); acctDlg('login'); }
+        // ログインできたときは renderAcct がダイアログを閉じる
+      } else if (!res.silent) err(res.msg);
+    };
+    f.addEventListener('click', async e => {
+      const b = e.target.closest('[data-acct=google]');
+      if (!b) return;
+      err(''); busy(true);
+      const res = await SY.loginGoogle();
+      if (!f.isConnected) return;
+      busy(false);
+      if (!res.ok && !res.silent) err(res.msg);
+    });
+  }
+  document.addEventListener('click', e => {
+    const t = e.target.closest('[data-acct]');
+    if (!t || t.dataset.acct === 'google') return;
+    const a = t.dataset.acct;
+    if (a === 'sync') { SY.now(); toast('同期しています'); }
+    else if (a === 'cfgdel') armed(t, 'もう一度押すと消します', () => { SY.clearCfg(); location.reload(); });
+    else acctDlg(a);
+  });
+
+  let pendingRemote = false;
+  dlg.addEventListener('close', () => {
+    acctOpen = false;
+    if (pendingRemote) { pendingRemote = false; SY.remerge(); }
+  });
+  function initSync() {
+    SY.init({
+      getLocal: () => D,
+      // ほかの端末で変わった内容を受け取ったとき（編集中のダイアログがあれば、閉じてから反映する）
+      applyRemote(M, first) {
+        if (dlg.open && !acctOpen) { pendingRemote = true; return; }
+        D = normalize(M);
+        takeSnap(); writeLocal(); T = null;
+        render(); applyBg();
+        if (focusOpen) updFocus(true);
+        if (first) toast('ほかの端末のデータと同期しました');
+      },
+      onchange: renderAcct,
+      onerror: msg => toast(msg)
+    });
   }
 
   /* ---------- サンプルデータ ---------- */
@@ -1471,10 +1930,15 @@
     const hasDemo = D.goals.some(x => x.demo) || D.mats.some(x => x.demo) || D.sessions.some(x => x.demo);
     if (hasDemo) removeDemo(); else loadDemo();
   };
-  $('#wipeBtn').onclick = e => armed(e.currentTarget, 'もう一度押すと全部消えます', () => {
+  // ログイン中は、すべての端末とアカウントから消す。ログインしていなければ、この端末だけ
+  $('#wipeBtn').onclick = e => armed(e.currentTarget, signedIn() ? 'もう一度押すと全端末から消えます' : 'もう一度押すと全部消えます', () => {
     const snap = JSON.stringify(D);
-    D = defaults(); save(); render(); undoable('すべてのデータを削除しました', snap);
+    D = defaults();
+    if (signedIn()) save(); else { takeSnap(); writeLocal(); }
+    render(); applyBg(); undoable('すべてのデータを削除しました', snap);
   });
+  $('#acctBtn').onclick = () => acctDlg(signedIn() ? 'me' : 'login');
+  $('#bgPick').addEventListener('click', e => { const b = e.target.closest('[data-bg]'); if (b) setBg(b.dataset.bg); });
 
   // 勉強中の操作
   $('#cPause').onclick = togglePause;
@@ -1512,6 +1976,7 @@
     } catch (e) { /* 対応していない */ }
   };
   $('#cEnd').onclick = endStudy;
+  $('#cBg').onclick = () => { const nb = BGS[(BGS.indexOf(bgNow()) + 1) % BGS.length]; setBg(nb); toast(`背景：${BG[nb].name}`); poke(); };
   document.addEventListener('keydown', e => {
     if (!focusOpen || dlg.open || ytDlg.open || e.target.closest('input,select,textarea,button')) return;
     if (e.code === 'Space') { e.preventDefault(); togglePause(); }
@@ -1522,13 +1987,14 @@
   let openLibAfter = false;
   if (red) {
     if (location.hash === '#lib') { history.replaceState(null, '', location.pathname + location.search + '#home'); openLibAfter = red.ok; }
-    setTimeout(() => toast(red.ok ? 'ログインしました' : red.msg), 300);
+    setTimeout(() => toast(red.ok ? 'YouTube アカウントに接続しました' : red.msg), 300);
   }
   setInterval(() => {
     if (focusOpen) updFocus(false);
     else if (view === 'home') tickHome(false);
   }, 250);
-  applyLayout();
+  initSync();
+  applyBg();
   route();
   preloadYT();
   if (R) setTimeout(() => toast('計測中の勉強があります。「画面に戻る」で続きから再開できます'), red ? 3200 : 0);
@@ -1540,5 +2006,5 @@
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     navigator.serviceWorker.register('sw.js').catch(() => { /* オフライン対応なしで動く */ });
   }
-  window.__app = { get D() { return D; }, get R() { return R; }, radio, rain, P, A, YK, openYt, selectSource };
+  window.__app = { get D() { return D; }, get R() { return R; }, radio, rain, P, A, YK, SY, openYt, selectSource, pace };
 })();

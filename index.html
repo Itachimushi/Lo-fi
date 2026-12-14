@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Lo-fi 勉強記録</title>
-<meta name="description" content="勉強時間を計って記録し、目標と教材の進み具合を確認できる勉強管理アプリ。計測中は夜景とLo-fi、雨音、またはYouTube Musicと一緒に現在時刻を表示します。">
+<title>Steady formula</title>
+<meta name="description" content="Steady formula — 勉強時間を計って記録し、目標と教材の進み具合をひと目で確認できる勉強管理アプリ。ログインすると複数の端末で同期。計測中は夜景や海の景色と Lo-fi、雨音、YouTube Music と一緒に現在時刻を表示します。">
 <meta name="theme-color" content="#0b1638">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="勉強記録">
+<meta name="apple-mobile-web-app-title" content="Steady formula">
 <meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -47,19 +47,46 @@
   <symbol id="i-addsq" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M12 8.5v7M8.5 12h7"/></symbol>
   <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="18.5" r="1.4" fill="currentColor"/></symbol>
   <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/><path d="M12 7v6M9.5 10.5L12 13l2.5-2.5"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1-3.6 4-5.5 7.5-5.5s6.5 1.9 7.5 5.5"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M4 17l4.5-4 3.5 3 3-2.5 5 4.5"/></symbol>
+  <symbol id="i-sync" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 0 1-13.1 5M4.5 12a7.5 7.5 0 0 1 13.1-5"/><path d="M17.8 3.5v3.7h-3.7M6.2 20.5v-3.7h3.7"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-scene" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 15c3-2 5.5-2 8.5 0s5.5 2 8.5 0"/><circle cx="15.5" cy="9" r="1.8"/></symbol>
+  <!-- 教材のアイコン -->
+  <symbol id="m-book" viewBox="0 0 24 24"><path d="M12 6.5C10 5 7.5 4.5 4 4.5v13c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2v-13c-3.5 0-6 .5-8 2z"/><path d="M12 6.5v13"/></symbol>
+  <symbol id="m-note" viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M9 3.5v17M12 8.5h4M12 12h4"/></symbol>
+  <symbol id="m-pen" viewBox="0 0 24 24"><path d="M15.5 4.5l4 4L9 19l-5 1 1-5z"/><path d="M13.5 6.5l4 4"/></symbol>
+  <symbol id="m-calc" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2.5"/><rect x="8" y="6" width="8" height="3.5" rx="1"/><g fill="currentColor" stroke="none"><circle cx="8.8" cy="13.2" r="1.1"/><circle cx="12" cy="13.2" r="1.1"/><circle cx="15.2" cy="13.2" r="1.1"/><circle cx="8.8" cy="16.8" r="1.1"/><circle cx="12" cy="16.8" r="1.1"/><circle cx="15.2" cy="16.8" r="1.1"/></g></symbol>
+  <symbol id="m-math" viewBox="0 0 24 24"><path d="M4.5 7.5c1-1.4 2.2-2 4-2h11"/><path d="M9.5 5.5c0 5-1 9.5-3.5 13M15 5.5v10.5c0 1.6.8 2.5 2.2 2.5 1 0 1.8-.5 2.3-1.4"/></symbol>
+  <symbol id="m-flask" viewBox="0 0 24 24"><path d="M9.5 3.5h5M10.5 3.5v6L5.2 18a1.6 1.6 0 0 0 1.4 2.5h10.8a1.6 1.6 0 0 0 1.4-2.5L13.5 9.5v-6"/><path d="M7.6 15h8.8"/></symbol>
+  <symbol id="m-atom" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.3" fill="currentColor"/><ellipse cx="12" cy="12" rx="9" ry="3.6"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(120 12 12)"/></symbol>
+  <symbol id="m-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 3.5 5.4 3.5 8.5s-1 5.9-3.5 8.5c-2.5-2.6-3.5-5.4-3.5-8.5s1-5.9 3.5-8.5z"/></symbol>
+  <symbol id="m-lang" viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4 4v-4h-.5A1.5 1.5 0 0 1 4 14.5z"/><path d="M9 13l3-6.5 3 6.5M10 11h4"/></symbol>
+  <symbol id="m-temple" viewBox="0 0 24 24"><path d="M3.5 9L12 4.5 20.5 9z"/><path d="M4.5 20h15M6.5 11.5V17M10 11.5V17M14 11.5V17M17.5 11.5V17"/></symbol>
+  <symbol id="m-pc" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="10" rx="1.5"/><path d="M3 19h18l-2-4H5z"/></symbol>
+  <symbol id="m-code" viewBox="0 0 24 24"><path d="M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5M13.5 5l-3 14"/></symbol>
+  <symbol id="m-music" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></symbol>
+  <symbol id="m-palette" viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.4 0 2-1 1.6-2.1-.5-1.3.3-2.4 1.7-2.4h2a3.2 3.2 0 0 0 3.2-3.2C20.5 7.6 16.7 3.5 12 3.5z"/><g fill="currentColor" stroke="none"><circle cx="7.8" cy="11.5" r="1.3"/><circle cx="10.3" cy="7.6" r="1.3"/><circle cx="15" cy="7.9" r="1.3"/></g></symbol>
+  <symbol id="m-chart" viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="M7.5 15l4-4 3 3 5-6"/></symbol>
+  <symbol id="m-cap" viewBox="0 0 24 24"><path d="M2.5 9.5L12 5l9.5 4.5L12 14z"/><path d="M6.5 11.8v3.9c1.5 1.3 3.4 2 5.5 2s4-.7 5.5-2v-3.9M21.5 9.5v5"/></symbol>
+  <!-- 達成度のリング -->
+  <linearGradient id="g-ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7db6ff"/><stop offset="1" stop-color="#e2f3ff"/></linearGradient>
+  <linearGradient id="g-ring-hit" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9fbf"/><stop offset="1" stop-color="#ffe9f0"/></linearGradient>
 </svg>
 
 <canvas id="bgCity" aria-hidden="true"></canvas>
+<div id="bgPhoto" class="bgp" aria-hidden="true"></div>
 
 <div id="app">
   <header class="top">
-    <a class="brand" href="#home"><svg class="i"><use href="#i-moon"/></svg>Lo-fi 勉強記録</a>
+    <a class="brand" href="#home"><svg class="i"><use href="#i-moon"/></svg>Steady formula</a>
     <nav class="tabs" aria-label="メニュー">
       <a href="#home" data-tab="home"><svg class="i"><use href="#i-home"/></svg><span>ホーム</span></a>
       <a href="#log" data-tab="log"><svg class="i"><use href="#i-log"/></svg><span>記録</span></a>
       <a href="#goals" data-tab="goals"><svg class="i"><use href="#i-goal"/></svg><span>目標・教材</span></a>
       <a href="#settings" data-tab="settings"><svg class="i"><use href="#i-gear"/></svg><span>設定</span></a>
     </nav>
+    <button type="button" class="acct" id="acctBtn"><span class="av" id="acctAv"><svg class="i"><use href="#i-user"/></svg></span><span class="al" id="acctLbl">未ログイン</span><i class="sd" aria-hidden="true"></i></button>
   </header>
 
   <main>
@@ -75,10 +102,15 @@
           </div>
           <div class="h-now"><span id="hDate"></span><b id="hTime">--:--</b></div>
           <div class="h-today">
-            <span class="lbl">今日の勉強</span>
-            <div class="h-big"><b id="hToday">0分</b><span id="hGoal"></span></div>
-            <div class="bar"><i id="hBar"></i></div>
-            <span class="h-sub" id="hSub"></span>
+            <div class="h-ring ring" id="hRing" role="img" aria-label="今日の達成度">
+              <svg viewBox="0 0 40 40" aria-hidden="true"><circle class="rt" cx="20" cy="20" r="17"/><circle class="rv" id="hRingV" cx="20" cy="20" r="17" pathLength="100" stroke-dasharray="0 100"/></svg>
+              <span class="rin"><b id="hPct">0</b><small>%</small><em id="hDone">達成</em></span>
+            </div>
+            <div class="h-tx">
+              <span class="lbl">今日の勉強</span>
+              <div class="h-big"><b id="hToday">0分</b><span id="hGoal"></span></div>
+              <span class="h-sub" id="hSub"></span>
+            </div>
           </div>
           <form class="h-panel glass" id="startForm" autocomplete="off">
             <div id="runNote" class="run-note" hidden></div>
@@ -102,8 +134,10 @@
       <div class="wrap grid2">
         <section class="card glass">
           <div class="ch"><h2>今週</h2><span class="muted" id="wRange"></span></div>
-          <div class="kpi"><b id="wTot">0分</b><span id="wGoal"></span></div>
-          <div class="bar"><i id="wBar"></i></div>
+          <div class="wkh">
+            <div id="wRing"></div>
+            <div><div class="kpi"><b id="wTot">0分</b><span id="wGoal"></span></div><div class="wdots" id="wDots"></div></div>
+          </div>
           <div class="wk" id="wk"></div>
         </section>
         <section class="card glass">
@@ -157,6 +191,16 @@
     <section id="v-settings" class="view" hidden>
       <div class="wrap">
         <h1 class="vh">設定</h1>
+        <section class="card glass" id="acctCard">
+          <h2>アカウントと同期</h2>
+          <div id="acctInfo"></div>
+        </section>
+        <section class="card glass">
+          <h2>背景</h2>
+          <p class="muted">ホームと勉強中の画面の背景です。勉強中に画面の「背景」ボタンでも切り替えられます。</p>
+          <div class="bgpick" id="bgPick" role="radiogroup" aria-label="背景"></div>
+          <p class="hint credit" id="bgCredit"></p>
+        </section>
         <section class="card glass" id="installCard">
           <h2>ホーム画面に追加</h2>
           <div id="installInfo"></div>
@@ -176,7 +220,7 @@
           <label class="sw"><input id="stShuffle" type="checkbox"><span>シャッフル再生</span></label>
           <label class="fld vol-only"><span>音量</span><input id="stYtVol" type="range" min="0" max="100"></label>
           <h3>アプリ内で検索・ライブラリを使う</h3>
-          <p class="muted">検索には YouTube の API キー、自分のプレイリストと高く評価した曲を開くには Google ログインの設定が必要です（どちらも無料・最初に一度だけ）。</p>
+          <p class="muted">検索には YouTube の API キー、自分のプレイリストと高く評価した曲を開くには YouTube アカウントへの接続の設定が必要です（どちらも無料・最初に一度だけ）。この接続は、上の「アカウントと同期」のログインとは別のものです。</p>
           <label class="fld"><span>API キー（検索に使います）</span><input id="stKey" autocomplete="off" spellcheck="false" placeholder="AIza…"></label>
           <label class="fld"><span>OAuth クライアント ID（ライブラリに使います）</span><input id="stClient" autocomplete="off" spellcheck="false" placeholder="…apps.googleusercontent.com"></label>
           <div id="loginRow" class="login-row"></div>
@@ -197,7 +241,7 @@
         </section>
         <section class="card glass">
           <h2>データ</h2>
-          <p class="muted">記録はこの端末のブラウザの中だけに保存されます。機種変更やブラウザのデータ削除に備えて、ときどき書き出しておくと安心です。</p>
+          <p class="muted" id="dataNote">記録はこの端末のブラウザの中に保存されます。ログインすると、ほかの端末とも自動で同期されます。</p>
           <div class="btns">
             <button type="button" class="btn" id="exportBtn">ファイルに書き出す</button>
             <button type="button" class="btn" id="copyBtn">データをコピー</button>
@@ -210,7 +254,7 @@
             <button type="button" class="btn danger" id="wipeBtn">すべてのデータを削除</button>
           </div>
         </section>
-        <p class="foot">Lo-fi 勉強記録 · データはこの端末に保存</p>
+        <p class="foot" id="foot">Steady formula</p>
       </div>
     </section>
   </main>
@@ -219,9 +263,11 @@
 <!-- 勉強中の画面 -->
 <div id="focus" class="focus m-lofi" aria-hidden="true">
   <canvas id="focusCity" aria-hidden="true"></canvas>
+  <div class="fphoto" id="focusPhoto" aria-hidden="true"></div>
+  <canvas id="focusRain" aria-hidden="true"></canvas>
   <div class="ytbg" aria-hidden="true"><div class="blur"></div></div>
   <div class="f-in">
-    <div class="f-top"><span id="fMat"></span><span id="fState" class="chip" hidden>一時停止中</span><span id="fSound" class="chip soft" hidden></span></div>
+    <div class="f-top"><span id="fMat" class="f-mat"></span><span id="fState" class="chip" hidden>一時停止中</span><span id="fSound" class="chip soft" hidden></span></div>
     <div class="f-clock"><div id="fDate"></div><div class="f-time" id="fTime">--:--</div></div>
     <div class="f-art"><div class="cover" id="fCover"></div></div>
     <div class="f-track"><b id="fTitle"></b><span id="fArtist"></span></div>
@@ -230,7 +276,7 @@
     <p class="f-hint" id="ytTap" hidden>音が出ないときは、プレーヤーの ▶ をタップしてください</p>
     <div class="f-stat">
       <div><span>今回</span><b id="fEl">00:00:00</b></div>
-      <div class="f-day"><span>今日</span><b id="fToday">0分</b><div class="bar"><i id="fBar"></i></div></div>
+      <div class="f-day"><div class="ring f-ring" id="fRing"><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="rt" cx="20" cy="20" r="16"/><circle class="rv" id="fRingV" cx="20" cy="20" r="16" pathLength="100" stroke-dasharray="0 100"/></svg><span class="rin" id="fPct">0%</span></div><div><span>今日</span><b id="fToday">0分</b></div></div>
     </div>
     <div class="f-ctl">
       <button type="button" class="cb" id="cPause"><svg class="i"><use href="#i-pause"/></svg><span>一時停止</span></button>
@@ -241,6 +287,7 @@
       <button type="button" class="cb yt-c" id="cPick"><svg class="i"><use href="#i-list"/></svg><span>曲を選ぶ</span></button>
       <button type="button" class="cb" id="cRain" aria-pressed="false"><svg class="i"><use href="#i-rain"/></svg><span>雨音</span></button>
       <label class="cvol vol-only"><svg class="i"><use href="#i-vol"/></svg><input type="range" id="cVol" min="0" max="100" aria-label="音量"></label>
+      <button type="button" class="cb" id="cBg"><svg class="i"><use href="#i-scene"/></svg><span>背景</span></button>
       <button type="button" class="cb" id="cSwap"><svg class="i"><use href="#i-swap"/></svg><span id="cSwapLbl">切替</span></button>
       <button type="button" class="cb" id="cFull"><svg class="i"><use href="#i-expand"/></svg><span>全画面</span></button>
       <button type="button" class="cb end" id="cEnd"><svg class="i"><use href="#i-stop"/></svg><span>終了して記録</span></button>
@@ -267,6 +314,8 @@
 <dialog id="dlg"><div id="dlgBody"></div></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 
+<script src="js/firebase-config.js"></script>
+<script src="js/sync.js"></script>
 <script src="js/city.js"></script>
 <script src="js/lofi.js"></script>
 <script src="js/youtube.js"></script>

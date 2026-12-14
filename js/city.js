@@ -1,5 +1,6 @@
 /* 夜景アニメーション（Canvas 2D）
-   new NightCity(canvas) → start() / stop() / setRain(bool) */
+   new NightCity(canvas) → start() / stop() / setRain(bool)
+   new RainFx(canvas) → set(bool)：写真の背景に重ねる雨 */
 (function () {
   'use strict';
 
@@ -331,5 +332,64 @@
     }
   }
 
+  // 写真の背景に重ねる雨（透明なキャンバスに雨粒だけを描く）
+  class RainFx {
+    constructor(canvas) {
+      this.cv = canvas;
+      this.g = canvas.getContext('2d');
+      this.on = false;
+      this.reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      this.loop = this.loop.bind(this);
+    }
+    size() {
+      const r = this.cv.getBoundingClientRect();
+      const W = Math.max(2, Math.round(r.width)), H = Math.max(2, Math.round(r.height));
+      if (W === this.W && H === this.H) return;
+      this.W = W; this.H = H;
+      this.d = Math.min(window.devicePixelRatio || 1, 2);
+      this.cv.width = Math.round(W * this.d);
+      this.cv.height = Math.round(H * this.d);
+      const u = this.u = Math.max(.75, Math.min(1.7, Math.min(H, W * 1.3) / 700));
+      this.drops = [];
+      const n = Math.min(320, Math.round(W * H / 4600));
+      for (let i = 0; i < n; i++) {
+        const z = Math.random();
+        this.drops.push({ x: Math.random() * W * 1.2, y: Math.random() * H, l: (10 + z * 18) * u, v: (560 + z * 520) * u, a: .16 + z * .3 });
+      }
+    }
+    set(on) {
+      on = !!on;
+      if (on === this.on) return;
+      this.on = on;
+      cancelAnimationFrame(this.raf);
+      if (on) { this.last = 0; this.size(); this.raf = requestAnimationFrame(this.loop); }
+      else this.g.clearRect(0, 0, this.cv.width, this.cv.height);
+    }
+    loop(ts) {
+      if (!this.on) return;
+      this.raf = requestAnimationFrame(this.loop);
+      if (this.last && ts - this.last < 30) return;
+      const dt = this.last ? Math.min(.2, (ts - this.last) / 1000) : 0;
+      this.last = ts;
+      this.size();
+      if (!this.reduce) {
+        for (const p of this.drops) {
+          p.y += p.v * dt; p.x -= p.v * dt * .16;
+          if (p.y > this.H + p.l) { p.y = -p.l; p.x = Math.random() * this.W * 1.2; }
+        }
+      }
+      const g = this.g;
+      g.setTransform(this.d, 0, 0, this.d, 0, 0);
+      g.clearRect(0, 0, this.W, this.H);
+      g.lineWidth = Math.max(1, .9 * this.u);
+      g.lineCap = 'round';
+      for (const p of this.drops) {
+        g.strokeStyle = `rgba(214,226,255,${p.a})`;
+        g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x + p.l * .16, p.y - p.l); g.stroke();
+      }
+    }
+  }
+
   window.NightCity = NightCity;
+  window.RainFx = RainFx;
 })();

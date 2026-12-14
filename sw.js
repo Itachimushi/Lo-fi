@@ -1,7 +1,8 @@
 /* オフラインでも開けるようにアプリ本体をキャッシュする */
-const CACHE = 'lofi-study-v2';
+const CACHE = 'steady-formula-v3';
 const ASSETS = [
   './', './index.html', './css/style.css', './js/app.js', './js/lofi.js', './js/city.js', './js/youtube.js',
+  './js/sync.js', './js/firebase-config.js',
   './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
   './icons/icon-maskable-512.png'
 ];
@@ -27,5 +28,5 @@ self.addEventListener('fetch', e => {
   } else if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
     e.respondWith(caches.match(req).then(r => r || fetch(req).then(put)));
   }
-  // YouTube などはブラウザにそのまま任せる
+  // YouTube・Firebase（ログインと同期）などはブラウザにそのまま任せる
 });
