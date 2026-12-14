@@ -681,6 +681,6 @@ body[data-bg=sea] .h-now, body[data-bg=sea] .h-today, body[data-bg=sea] .vh { te
 .df .btn:disabled { cursor: default; opacity: .6; }
 .steps { margin: 0; padding-left: 1.4em; display: grid; gap: 6px; font-size: 14px; }
 .steps a { color: var(--ice); }
-.steps code, .copyrow code { font: 13px ui-monospace, Menlo, monospace; }
-.steps code { background: rgba(0, 0, 0, .25); padding: 1px 6px; border-radius: 6px; overflow-wrap: anywhere; }
+.steps code, .copyrow code, #stPlayNote code { font: 13px ui-monospace, Menlo, monospace; }
+.steps code, #stPlayNote code { background: rgba(0, 0, 0, .25); padding: 1px 6px; border-radius: 6px; overflow-wrap: anywhere; }
 code.pre { white-space: pre; overflow-wrap: normal; overflow-x: auto; font-size: 12px !important; line-height: 1.5; }

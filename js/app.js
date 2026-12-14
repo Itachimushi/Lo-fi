@@ -21,6 +21,9 @@
   const UA = navigator.userAgent;
   const isIOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const isAndroid = /Android/.test(UA);
+  // YouTube Music の流し方のはじめの値：スマホは YouTube Music アプリ（iPhone ではこのアプリの中だと広告が出るため）、
+  // パソコンはこのアプリの中（Chrome などで YouTube にログインしていれば、Premium として広告なしで流れる）
+  const devVia = () => (isIOS || isAndroid) ? 'app' : 'here';
   const jdate = (t, y) => { const d = new Date(t); return `${y ? d.getFullYear() + '年' : ''}${d.getMonth() + 1}月${d.getDate()}日(${WD[d.getDay()]})`; };
   function fmtHM(sec) {
     const m = Math.round(sec / 60), h = Math.floor(m / 60), mm = m % 60;
@@ -90,7 +93,7 @@
   const KINDS = ['goals', 'mats', 'sessions'];
   const defaults = () => ({
     v: 3,
-    settings: { daily: 120, weekly: 600, mode: 'lofi', ytSrc: null, recent: [], lofiVol: 70, rainVol: 60, ytVol: 80, shuffle: false, mat: '', bg: 'city', ytVia: 'app' },
+    settings: { daily: 120, weekly: 600, mode: 'lofi', ytSrc: null, recent: [], lofiVol: 70, rainVol: 60, ytVol: 80, shuffle: false, mat: '', bg: 'city', ytVia: devVia(), ytViaSet: false },
     su: 0, del: {},
     goals: [], mats: [], sessions: []
   });
@@ -121,7 +124,9 @@
     st.recent = (Array.isArray(st.recent) ? st.recent : []).map(cleanSrc).filter(Boolean).slice(0, 15);
     if (!['lofi', 'yt', 'none'].includes(st.mode)) st.mode = 'lofi';
     if (!BGS.includes(st.bg)) st.bg = 'city';
-    if (!['app', 'here'].includes(st.ytVia)) st.ytVia = 'app';
+    // 自分で選んでいなければ、端末に合わせる（この設定は同期しないので、端末ごとに決まる）
+    st.ytViaSet = st.ytViaSet === true;
+    if (!st.ytViaSet || !['app', 'here'].includes(st.ytVia)) st.ytVia = devVia();
     const del = {};
     if (d.del && typeof d.del === 'object') for (const k in d.del) { const t = Number(d.del[k]); if (Number.isFinite(t)) del[k] = t; }
     const items = a => (Array.isArray(a) ? a : []).filter(x => x && typeof x === 'object' && typeof x.id === 'string');
@@ -1693,7 +1698,7 @@
     } else if (isIOS) {
       h = 'ほかのアプリに移らずに、この画面の中で流します。iPhone・iPad では、この画面の中のプレーヤーに YouTube のログインが届かないため（iPhone のブラウザの仕組みで、Safari の設定を変えても届きません）、YouTube Music Premium でも広告が流れます。広告が流れたときは、勉強中の画面のジャケット写真をタップするとプレーヤーが出て「スキップ」を押せます。広告なしで聴きたいときは「YouTube Music アプリ」を選んでください（再生は YouTube Music アプリに切り替わります）。';
     } else {
-      h = `ほかのアプリに移らずに、この画面の中で流します。このブラウザで YouTube にログインしていると、Premium のアカウントとして広告なしで再生されることが多いです（ブラウザがサードパーティ Cookie を止めているときは広告が流れます）。<a href="${YT_SIGNIN}" target="_blank" rel="noopener">このブラウザで YouTube にログイン</a>。広告が流れたときは、勉強中の画面のジャケット写真をタップするとプレーヤーが出て「スキップ」を押せます。`;
+      h = `この画面の中で流します。このブラウザで YouTube に Premium のアカウントでログインしていれば、広告なしで流れます（<a href="${YT_SIGNIN}" target="_blank" rel="noopener">このブラウザで YouTube にログイン</a>）。それでも広告が流れるときは、ブラウザが YouTube の Cookie を止めています。Chrome なら「設定」→「プライバシーとセキュリティ」→「サードパーティ Cookie」で、「サードパーティ Cookie の使用を許可するサイト」に <code>[*.]youtube.com</code> を追加してください。広告が流れたときは、勉強中の画面のジャケット写真を押すとプレーヤーが出て「スキップ」を押せます。`;
     }
     $('#stPlayNote').innerHTML = h;
   }
@@ -2009,6 +2014,7 @@ service cloud.firestore {
     const b = e.target.closest('[data-play]');
     if (!b || b.dataset.play === D.settings.ytVia) return;
     D.settings.ytVia = b.dataset.play;
+    D.settings.ytViaSet = true;
     save();
     renderPlayHow();
     applyLayout();
