@@ -33,6 +33,8 @@
   const P = {
     p: null, ready: false, readyP: null, apiP: null, key: '', src: null, pending: null,
     vid: '', title: '', errs: 0, shuffle: false, meta: new Map(),
+    // want: 最初に流したい曲 ／ begun: その曲が流れ始めたか（シャッフルはそのあとで効かせる）
+    want: '', aimed: false, begun: false, hold: false,
     on: { track() {}, state() {}, error() {} },
     loadApi() {
       if (window.YT && window.YT.Player) return Promise.resolve();
@@ -87,27 +89,60 @@
       const k = key(src);
       if (k === this.key) { if (autoplay) this.play(); return; }
       this.key = k; this.src = src; this.vid = ''; this.title = ''; this.errs = 0;
+      this.want = src.kind === 'ids' ? src.ids[src.start || 0] : (src.v || '');
+      this.aimed = false; this.begun = false;
+      // シャッフルが残っていると、選んだ曲ではなくランダムな曲から始まるので、いったん切る
+      this.call('setShuffle', false);
+      // プレイリストの途中の曲は、いったん読み込むだけにして、その曲の位置に合わせてから流す（最初の曲が一瞬流れないように）
+      this.hold = !!(autoplay && src.kind === 'pl' && this.want);
+      this.load(src.start || 0, autoplay && !this.hold);
+    },
+    load(index, autoplay) {
+      const src = this.src;
       try {
         if (src.kind === 'pl') {
-          const o = { list: src.list, listType: 'playlist', index: src.start || 0 };
+          const o = { list: src.list, listType: 'playlist', index };
           if (autoplay) this.p.loadPlaylist(o); else this.p.cuePlaylist(o);
-        } else if (autoplay) this.p.loadPlaylist(src.ids, src.start || 0);
-        else this.p.cuePlaylist(src.ids, src.start || 0);
+        } else if (autoplay) this.p.loadPlaylist(src.ids, index);
+        else this.p.cuePlaylist(src.ids, index);
       } catch (e) { /* 無視 */ }
-      clearTimeout(this.mt);
-      this.mt = setTimeout(() => this.modes(), 1500);
     },
-    modes() { try { this.p.setLoop(true); this.p.setShuffle(this.shuffle); } catch (e) { /* 無視 */ } },
-    setShuffle(b) { this.shuffle = !!b; if (this.ready) this.modes(); },
+    // 再生リストが読み込まれたら、選んだ曲の位置にいるか確かめる（違えば、その曲に合わせ直す）
+    aim(playing) {
+      if (this.aimed || !this.want) return false;
+      const q = this.queue();
+      if (!q.ids.length) return false;
+      this.aimed = true;
+      if (q.ids[q.index] === this.want) return false;
+      const s0 = this.src.start || 0;
+      const i = q.ids[s0] === this.want ? s0 : q.ids.indexOf(this.want);
+      if (i < 0) return false;
+      if (playing) this.call('playVideoAt', i); else this.load(i, false);
+      return true;
+    },
+    // 選んだ曲が流れ始めてから、くり返しとシャッフルを効かせる（流れている曲はそのまま、次の曲から順番が変わる）
+    begin() {
+      if (this.begun) return;
+      if (this.aim(true)) return;
+      this.begun = true;
+      this.call('setLoop', true);
+      if (this.shuffle) this.call('setShuffle', true);
+    },
+    setShuffle(b) {
+      this.shuffle = !!b;
+      if (this.ready && (this.begun || !this.shuffle)) this.call('setShuffle', this.shuffle);
+    },
     call(fn, ...a) { if (!this.ready) return undefined; try { return this.p[fn](...a); } catch (e) { return undefined; } },
-    play() { this.call('playVideo'); },
-    pause() { this.call('pauseVideo'); },
-    next() { this.call('nextVideo'); },
+    play() { if (!this.hold) this.call('playVideo'); },
+    pause() { this.hold = false; this.call('pauseVideo'); },
+    // 自分で曲を動かしたら、最初の曲に合わせ直すのはやめる
+    next() { this.aimed = true; this.call('nextVideo'); },
     prev() {
+      this.aimed = true;
       if ((this.call('getCurrentTime') || 0) > 4) this.call('seekTo', 0, true);
       else this.call('previousVideo');
     },
-    at(i) { this.call('playVideoAt', i); },
+    at(i) { this.aimed = true; this.call('playVideoAt', i); },
     seek(s) { this.call('seekTo', s, true); },
     time() { return this.call('getCurrentTime') || 0; },
     dur() { return this.call('getDuration') || 0; },
@@ -130,12 +165,14 @@
       }
     },
     state(s) {
-      if (s === 1) this.errs = 0;
+      if (s === 1) { this.errs = 0; this.begin(); }
+      else if (s === 5 && !this.aim(false) && this.hold) { this.hold = false; this.call('playVideo'); }
       this.track();
       this.on.state(s);
     },
     err(code) {
       this.errs++;
+      this.aimed = true;
       const msg = (code === 101 || code === 150 || code === 153) ? 'この曲はアプリ内で再生できない設定です'
         : code === 100 ? '曲が見つかりません（非公開か削除済み）' : `再生できませんでした（エラー${code}）`;
       const q = this.queue();
@@ -218,15 +255,22 @@
       const th = sn && sn.thumbnails ? (sn.thumbnails.medium || sn.thumbnails.high || sn.thumbnails.default || {}) : {};
       return { type, id, title: decode(sn ? sn.title : ''), sub: sub != null ? sub : noTopic(sn ? sn.channelTitle || sn.videoOwnerChannelTitle : ''), thumb: okThumb(th.url) || (type === 'v' ? thumb(id) : '') };
     },
+    // YouTube Music の「曲」（アーティストの「- Topic」チャンネルの音源）と「アルバム」（OLAK5uy_ のリスト）を先に、
+    // ミュージックビデオなどの動画・ふつうのプレイリストはそのあとに並べる（ytm: YouTube Music のものか）
     async search(q, type) {
-      const p = { part: 'snippet', q, type, maxResults: 25, regionCode: 'JP' };
+      const p = { part: 'snippet', q, type, maxResults: 50, regionCode: 'JP' };
       if (type === 'video') Object.assign(p, { videoCategoryId: '10', videoEmbeddable: 'true', videoSyndicated: 'true' });
       const j = await this.get('search', p);
-      return (j.items || []).map(it => {
+      const out = (j.items || []).map(it => {
         const pl = it.id && it.id.kind === 'youtube#playlist';
         const id = it.id && (pl ? it.id.playlistId : it.id.videoId);
-        return id ? this.norm(id, it.snippet, pl ? 'pl' : 'v') : null;
+        if (!id) return null;
+        const r = this.norm(id, it.snippet, pl ? 'pl' : 'v');
+        r.ytm = pl ? /^OLAK5uy_/.test(id) : /\s-\sTopic$/.test(decode(it.snippet && it.snippet.channelTitle));
+        if (pl && r.ytm && !r.sub) r.sub = 'アルバム';
+        return r;
       }).filter(Boolean);
+      return out.filter(r => r.ytm).slice(0, 30).concat(out.filter(r => !r.ytm).slice(0, 15));
     },
     async likes() {
       const out = [];

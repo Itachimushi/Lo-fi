@@ -388,11 +388,12 @@ body.focusing #toast { top: calc(14px + env(safe-area-inset-top)); bottom: auto;
 .paused .f-time { opacity: .7; }
 .m-yt:not(.raining) .f-clock { flex: none; padding: 0; }
 .m-yt:not(.raining) .f-time { font-size: min(17vw, 12vh, 130px); }
-.f-art, .f-track, .f-seek, .f-player { display: none; }
+.f-art, .f-track, .f-seek { display: none; }
 .f-art { flex: 1 1 0; min-height: 100px; width: 100%; container-type: size; place-items: center; }
+.f-art > * { grid-area: 1 / 1; }
 .m-yt:not(.raining) .f-art { display: grid; }
 .cover {
-  width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); border-radius: 18px;
+  position: relative; z-index: 1; width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); border-radius: 18px;
   background: radial-gradient(circle at 30% 25%, #5878c8, #1b2a66 70%); box-shadow: 0 30px 80px rgba(0, 0, 0, .45), 0 0 0 1px rgba(255, 255, 255, .14);
 }
 .has-art .cover { background: var(--art) center / auto 100% no-repeat, #111; }
@@ -404,8 +405,12 @@ body.focusing #toast { top: calc(14px + env(safe-area-inset-top)); bottom: auto;
 .f-seek { width: min(100%, 420px); grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; font: 500 15px var(--fn); font-variant-numeric: lining-nums tabular-nums; color: rgba(255, 255, 255, .8); }
 .m-yt:not(.raining) .f-seek { display: grid; }
 .f-seek input { min-height: 28px; }
-.f-player { flex: none; width: min(100%, 400px); aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: #000; box-shadow: 0 0 0 1px rgba(255, 255, 255, .14); }
-.m-yt:not(.raining) .f-player { display: block; }
+/* 動画は見せない：プレーヤーはアートワークの後ろに隠し、音が出ないとき（タップが必要なとき）だけ前に出す */
+.f-player {
+  position: relative; z-index: 0; width: min(100cqw, 400px); aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: #000;
+  opacity: 0; pointer-events: none; box-shadow: 0 0 0 1px rgba(255, 255, 255, .14), 0 20px 60px rgba(0, 0, 0, .5); transition: opacity .3s;
+}
+.tapme .f-player { z-index: 2; opacity: 1; pointer-events: auto; }
 #ytSlot, #ytSlot iframe, #ytPlayer { display: block; width: 100%; height: 100%; border: 0; }
 .f-hint { margin: 0; font-size: 14px; color: #ffd6e2; }
 .f-stat { display: flex; gap: 12px 34px; justify-content: center; align-items: flex-end; flex-wrap: wrap; }
@@ -446,7 +451,7 @@ body.focusing #toast { top: calc(14px + env(safe-area-inset-top)); bottom: auto;
   .m-yt:not(.raining) .f-clock { align-items: flex-start; }
   .m-yt:not(.raining) #fDate { display: none; }
   .m-yt:not(.raining) .f-time { font-size: min(10vw, 11vh, 120px); }
-  .m-yt:not(.raining) .f-seek, .m-yt:not(.raining) .f-player { width: 100%; }
+  .m-yt:not(.raining) .f-seek { width: 100%; }
   .m-yt:not(.raining) .cb:not(.end) { padding: 0 12px; }
   .m-yt:not(.raining) .cb:not(.end) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .m-yt:not(.raining) .cvol input { width: 80px; }
