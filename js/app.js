@@ -21,9 +21,6 @@
   const UA = navigator.userAgent;
   const isIOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const isAndroid = /Android/.test(UA);
-  // YouTube Music の流し方のはじめの値：スマホは YouTube Music アプリ（iPhone ではこのアプリの中だと広告が出るため）、
-  // パソコンはこのアプリの中（Chrome などで YouTube にログインしていれば、Premium として広告なしで流れる）
-  const devVia = () => (isIOS || isAndroid) ? 'app' : 'here';
   const jdate = (t, y) => { const d = new Date(t); return `${y ? d.getFullYear() + '年' : ''}${d.getMonth() + 1}月${d.getDate()}日(${WD[d.getDay()]})`; };
   function fmtHM(sec) {
     const m = Math.round(sec / 60), h = Math.floor(m / 60), mm = m % 60;
@@ -93,7 +90,7 @@
   const KINDS = ['goals', 'mats', 'sessions'];
   const defaults = () => ({
     v: 3,
-    settings: { daily: 120, weekly: 600, mode: 'lofi', ytSrc: null, recent: [], lofiVol: 70, rainVol: 60, ytVol: 80, shuffle: false, mat: '', bg: 'city', ytVia: devVia(), ytViaSet: false },
+    settings: { daily: 120, weekly: 600, mode: 'lofi', ytSrc: null, recent: [], lofiVol: 70, rainVol: 60, ytVol: 80, shuffle: false, mat: '', bg: 'city', ytVia: 'here', ytChose: false },
     su: 0, del: {},
     goals: [], mats: [], sessions: []
   });
@@ -119,14 +116,14 @@
     if (Array.isArray(st.links) && !(st.recent || []).length) {
       st.recent = st.links.map(l => { const p = l && YK.parse(l.url); return p ? Object.assign(p, { title: l.name || '' }) : null; });
     }
-    delete st.ytUrl; delete st.links; delete st.rain; delete st.ytPlay; delete st.ytWhere;
+    delete st.ytUrl; delete st.links; delete st.rain; delete st.ytPlay; delete st.ytWhere; delete st.ytViaSet;
     st.ytSrc = cleanSrc(st.ytSrc);
     st.recent = (Array.isArray(st.recent) ? st.recent : []).map(cleanSrc).filter(Boolean).slice(0, 15);
     if (!['lofi', 'yt', 'none'].includes(st.mode)) st.mode = 'lofi';
     if (!BGS.includes(st.bg)) st.bg = 'city';
-    // 自分で選んでいなければ、端末に合わせる（この設定は同期しないので、端末ごとに決まる）
-    st.ytViaSet = st.ytViaSet === true;
-    if (!st.ytViaSet || !['app', 'here'].includes(st.ytVia)) st.ytVia = devVia();
+    // 再生のしかた：はじめはどの端末でも「このアプリの中」。設定で選び直したときだけ、その端末で変わる（同期しない）
+    st.ytChose = st.ytChose === true;
+    if (!st.ytChose || !['app', 'here'].includes(st.ytVia)) st.ytVia = 'here';
     const del = {};
     if (d.del && typeof d.del === 'object') for (const k in d.del) { const t = Number(d.del[k]); if (Number.isFinite(t)) del[k] = t; }
     const items = a => (Array.isArray(a) ? a : []).filter(x => x && typeof x === 'object' && typeof x.id === 'string');
@@ -353,8 +350,8 @@
   }
 
   // YouTube Music
-  // 再生のしかた：app = YouTube Music アプリで流している曲をそのまま聴く（はじめはこちら。自分のアカウントなので Premium なら広告なし）
-  //               here = このアプリの中のプレーヤーで流す（iPhone では YouTube のログインが届かないので、Premium でも広告が出る）
+  // 再生のしかた：here = このアプリの中のプレーヤーで流す（はじめはこちら。iPhone では YouTube のログインが届かないので、Premium でも広告が出る）
+  //               app = YouTube Music アプリで流している曲をそのまま聴く（自分のアカウントなので Premium なら広告なし）
   // app のとき、このアプリは YouTube Music アプリに勝手に切り替えない。再生・一時停止・次の曲は、コントロールセンターやロック画面で操作してもらう
   const extPlay = () => D.settings.ytVia !== 'here';
   const ctlWhere = () => isIOS ? 'コントロールセンター（画面の右上から下にスワイプ）やロック画面' : isAndroid ? '通知（画面の上から下にスワイプ）やロック画面' : 'YouTube Music のタブ（またはキーボードの再生キー）';
@@ -2014,7 +2011,7 @@ service cloud.firestore {
     const b = e.target.closest('[data-play]');
     if (!b || b.dataset.play === D.settings.ytVia) return;
     D.settings.ytVia = b.dataset.play;
-    D.settings.ytViaSet = true;
+    D.settings.ytChose = true;
     save();
     renderPlayHow();
     applyLayout();
