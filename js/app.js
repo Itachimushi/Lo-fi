@@ -90,7 +90,7 @@
   const KINDS = ['goals', 'mats', 'sessions'];
   const defaults = () => ({
     v: 3,
-    settings: { daily: 120, weekly: 600, mode: 'lofi', ytSrc: null, recent: [], lofiVol: 70, rainVol: 60, ytVol: 80, shuffle: false, mat: '', bg: 'city', ytPlay: 'app' },
+    settings: { daily: 120, weekly: 600, mode: 'lofi', ytSrc: null, recent: [], lofiVol: 70, rainVol: 60, ytVol: 80, shuffle: false, mat: '', bg: 'city', ytWhere: 'here' },
     su: 0, del: {},
     goals: [], mats: [], sessions: []
   });
@@ -116,12 +116,12 @@
     if (Array.isArray(st.links) && !(st.recent || []).length) {
       st.recent = st.links.map(l => { const p = l && YK.parse(l.url); return p ? Object.assign(p, { title: l.name || '' }) : null; });
     }
-    delete st.ytUrl; delete st.links; delete st.rain;
+    delete st.ytUrl; delete st.links; delete st.rain; delete st.ytPlay;
     st.ytSrc = cleanSrc(st.ytSrc);
     st.recent = (Array.isArray(st.recent) ? st.recent : []).map(cleanSrc).filter(Boolean).slice(0, 15);
     if (!['lofi', 'yt', 'none'].includes(st.mode)) st.mode = 'lofi';
     if (!BGS.includes(st.bg)) st.bg = 'city';
-    if (!['app', 'here'].includes(st.ytPlay)) st.ytPlay = 'app';
+    if (!['app', 'here'].includes(st.ytWhere)) st.ytWhere = 'here';
     const del = {};
     if (d.del && typeof d.del === 'object') for (const k in d.del) { const t = Number(d.del[k]); if (Number.isFinite(t)) del[k] = t; }
     const items = a => (Array.isArray(a) ? a : []).filter(x => x && typeof x === 'object' && typeof x.id === 'string');
@@ -346,9 +346,9 @@
   }
 
   // YouTube Music
-  // 再生のしかた：app = YouTube Music アプリ（自分のアカウント。Premium なら広告なし）／ here = このアプリの中のプレーヤー
-  // （アプリの中のプレーヤーには、iPhone の Safari などでは YouTube のログインが届かないので、Premium でも広告が出る）
-  const extPlay = () => D.settings.ytPlay !== 'here';
+  // 再生のしかた：here = このアプリの中のプレーヤー（はじめはこちら）／ app = YouTube Music アプリを開いて流す（自分のアカウント。Premium なら広告なし）
+  // （アプリの中のプレーヤーには、iPhone の Safari などでは YouTube のログインが届かないので、Premium でも広告が出ることがある）
+  const extPlay = () => D.settings.ytWhere === 'app';
   const gesture = () => !navigator.userActivation || navigator.userActivation.isActive;
   function ytmUrl(s) {
     const q = new URLSearchParams();
@@ -1674,11 +1674,11 @@
     $('#stYtVol').closest('.fld').hidden = ext;
     let h;
     if (ext) {
-      h = `YouTube Music アプリ（入っていなければブラウザの YouTube Music）で、自分のアカウントのまま再生します。YouTube Music Premium なら広告なしで、画面を消しても流れつづけます。勉強をはじめたとき（勉強中に曲を選び直したときも）にアプリが開くので、再生を確かめてからこの画面に戻ってきてください。次の曲・シャッフル・音量は YouTube Music アプリやロック画面で操作します。${isIOS ? '開いたあと、左上の「◀ Steady formula」（またはアプリの切り替え）で戻れます。' : ''}`;
+      h = `勉強をはじめたとき（勉強中に曲を選び直したときも）に YouTube Music アプリ（入っていなければブラウザの YouTube Music）が開いて、自分のアカウントのまま再生します。YouTube Music Premium なら広告なしで、画面を消しても流れつづけます。再生を確かめたら、この画面に戻ってきてください。次の曲・シャッフル・音量は YouTube Music アプリやロック画面で操作します。${isIOS ? '開いたあと、左上の「◀ Steady formula」（またはアプリの切り替え）で戻れます。' : ''}`;
     } else if (isIOS) {
-      h = 'iPhone・iPad では、ブラウザ（Safari）がこのアプリの中のプレーヤーに YouTube のログインを渡さないため、YouTube Music Premium でも広告が流れます。広告が流れたときは、勉強中の画面のジャケット写真をタップするとプレーヤーが出て「スキップ」を押せます。広告なしで聴くなら「YouTube Music アプリ」を選んでください。';
+      h = `ほかのアプリに移らずに、この画面の中で流します。iPhone・iPad では、Safari の「サイト越えトラッキングを防ぐ」がオンのあいだ、このアプリの中のプレーヤーに YouTube のログインが届かないため、YouTube Music Premium でも広告が流れることがあります。広告が流れたときは、勉強中の画面のジャケット写真をタップするとプレーヤーが出て「スキップ」を押せます。${standalone() ? '' : '広告を減らしたいときは、iPhone の「設定」→「アプリ」→「Safari」（iOS 17 までは「設定」→「Safari」）で「サイト越えトラッキングを防ぐ」をオフにして、Safari で YouTube にログインしておくと、Premium として扱われることがあります（ほかのサイトにも効く設定です）。'}`;
     } else {
-      h = `このブラウザで YouTube にログインしていると、Premium のアカウントとして広告なしで再生されることが多いです（ブラウザがサードパーティ Cookie を止めているときは広告が流れます）。<a href="${YT_SIGNIN}" target="_blank" rel="noopener">このブラウザで YouTube にログイン</a>。広告が流れたときは、勉強中の画面のジャケット写真をタップするとプレーヤーが出て「スキップ」を押せます。`;
+      h = `ほかのアプリに移らずに、この画面の中で流します。このブラウザで YouTube にログインしていると、Premium のアカウントとして広告なしで再生されることが多いです（ブラウザがサードパーティ Cookie を止めているときは広告が流れます）。<a href="${YT_SIGNIN}" target="_blank" rel="noopener">このブラウザで YouTube にログイン</a>。広告が流れたときは、勉強中の画面のジャケット写真をタップするとプレーヤーが出て「スキップ」を押せます。`;
     }
     $('#stPlayNote').innerHTML = h;
   }
@@ -1992,15 +1992,15 @@ service cloud.firestore {
   $('#stYtVol').addEventListener('input', e => { D.settings.ytVol = Number(e.target.value); P.vol(D.settings.ytVol); save(); });
   $('#stPlay').addEventListener('click', e => {
     const b = e.target.closest('[data-play]');
-    if (!b || b.dataset.play === D.settings.ytPlay) return;
-    D.settings.ytPlay = b.dataset.play;
+    if (!b || b.dataset.play === D.settings.ytWhere) return;
+    D.settings.ytWhere = b.dataset.play;
     save();
     renderPlayHow();
     applyLayout();
     focus.removeAttribute('data-ytm');
     peek(false);
     if (extPlay()) { ytOff(); tapHint(false); } else preloadYT();
-    toast(extPlay() ? '曲は YouTube Music アプリで流します' : '曲はこのアプリの中で流します');
+    toast(extPlay() ? '勉強をはじめると YouTube Music アプリが開きます' : '曲はこのアプリの中で流します');
   });
   $('#stShuffle').addEventListener('change', e => { D.settings.shuffle = e.target.checked; P.setShuffle(D.settings.shuffle); save(); });
   // 設定：YouTube の API キーなど（この端末だけに保存。書き出しには入らない）
