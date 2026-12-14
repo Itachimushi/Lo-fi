@@ -1676,11 +1676,42 @@
     if (ext) {
       h = `勉強をはじめたとき（勉強中に曲を選び直したときも）に YouTube Music アプリ（入っていなければブラウザの YouTube Music）が開いて、自分のアカウントのまま再生します。YouTube Music Premium なら広告なしで、画面を消しても流れつづけます。再生を確かめたら、この画面に戻ってきてください。次の曲・シャッフル・音量は YouTube Music アプリやロック画面で操作します。${isIOS ? '開いたあと、左上の「◀ Steady formula」（またはアプリの切り替え）で戻れます。' : ''}`;
     } else if (isIOS) {
-      h = `ほかのアプリに移らずに、この画面の中で流します。iPhone・iPad では、Safari の「サイト越えトラッキングを防ぐ」がオンのあいだ、このアプリの中のプレーヤーに YouTube のログインが届かないため、YouTube Music Premium でも広告が流れることがあります。広告が流れたときは、勉強中の画面のジャケット写真をタップするとプレーヤーが出て「スキップ」を押せます。${standalone() ? '' : '広告を減らしたいときは、iPhone の「設定」→「アプリ」→「Safari」（iOS 17 までは「設定」→「Safari」）で「サイト越えトラッキングを防ぐ」をオフにして、Safari で YouTube にログインしておくと、Premium として扱われることがあります（ほかのサイトにも効く設定です）。'}`;
+      h = `<b>広告なしで流すには（最初に一度だけ）</b>
+        <ol class="adfree">
+          <li>iPhone の「設定」→「アプリ」→「Safari」（iOS 17 までは「設定」→「Safari」）で、「サイト越えトラッキングを防ぐ」をオフにする</li>
+          <li>下のボタンで YouTube を開いて、Premium のアカウントでログインし、この画面に戻る<br><button type="button" class="btn sm primary" id="stYtSignin">${ic('i-play')}YouTube にログイン</button></li>
+          <li>曲を流して、広告が出なければ完了です</li>
+        </ol>
+        iPhone では、1 の設定がオンのあいだ、この画面の中のプレーヤーに YouTube のログインが届かないため、Premium でも広告が流れます。広告を出すかどうかは YouTube が決めるので、設定を変えても出ることがあります（1 の設定はほかのサイトにも効きます）。広告が流れたときは、勉強中の画面のジャケット写真をタップするとプレーヤーが出て「スキップ」を押せます。${standalone() ? '<br>ホーム画面のアプリは Safari とログインが別です。うまくいかないときは、Safari でこのアプリを開いて使ってください。' : ''}`;
     } else {
       h = `ほかのアプリに移らずに、この画面の中で流します。このブラウザで YouTube にログインしていると、Premium のアカウントとして広告なしで再生されることが多いです（ブラウザがサードパーティ Cookie を止めているときは広告が流れます）。<a href="${YT_SIGNIN}" target="_blank" rel="noopener">このブラウザで YouTube にログイン</a>。広告が流れたときは、勉強中の画面のジャケット写真をタップするとプレーヤーが出て「スキップ」を押せます。`;
     }
     $('#stPlayNote').innerHTML = h;
+    const si = $('#stYtSignin');
+    if (si) si.onclick = ytSignin;
+  }
+  // YouTube にログイン：戻ってきたらプレーヤーを作り直して、ログインを読み直す
+  const RELOG = 'lofi-study-yt-relog';
+  function ytSignin() {
+    try { localStorage.setItem(RELOG, String(Date.now())); } catch (e) { /* 無視 */ }
+    // ホーム画面のアプリは、同じ画面のまま開かないと、ログインがアプリに残らない
+    if (standalone()) { location.href = YT_SIGNIN; return; }
+    const a = document.createElement('a');
+    a.href = YT_SIGNIN; a.target = '_blank'; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  function afterSignin(fresh) {
+    let t = 0;
+    try { t = Number(localStorage.getItem(RELOG)) || 0; } catch (e) { /* 無視 */ }
+    // ボタンを押してすぐ戻ってきたとき（まだログインしていない）は待つ
+    if (!t || (!fresh && Date.now() - t < 8000)) return;
+    try { localStorage.removeItem(RELOG); } catch (e) { /* 無視 */ }
+    if (Date.now() - t > 3 * 3600e3) return;
+    if (!fresh) {
+      P.reset();
+      if (focusOpen && curMode() === 'yt' && wantYT()) ytOn(); else preloadYT();
+    }
+    toast('YouTube のログインを読み込み直しました。曲を流して、広告が出ないか確かめてください');
   }
 
   /* ---------- 背景の選択 ---------- */
@@ -2117,6 +2148,8 @@ service cloud.firestore {
     if (e.code === 'Space') { e.preventDefault(); togglePause(); }
   });
 
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') afterSignin(false); });
+
   /* ---------- 起動 ---------- */
   const red = A.catchRedirect();
   let openLibAfter = false;
@@ -2134,6 +2167,7 @@ service cloud.firestore {
   applyBg();
   route();
   preloadYT();
+  afterSignin(true);
   if (R) setTimeout(() => toast('計測中の勉強があります。「画面に戻る」で続きから再開できます'), red ? 3200 : 0);
   if (openLibAfter) setTimeout(() => openYt('lib'), 400);
   // 最初の曲と雨音を先に用意しておく（再生ボタンを押したらすぐ鳴るように）
